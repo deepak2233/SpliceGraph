@@ -7,14 +7,17 @@ import logging
 from threading import Event
 
 from .db import LeaseLost
+from .events import predict_events
+from .evidence import evidence_graph
 from .genome import features
+from .observability import assess
 from .research import logit_score, sigmoid
+from .sequence import sequence_features, sequence_scores
 
 LOG = logging.getLogger("splicegraph.worker")
 EFFECT = {"effect"}
 NEGATIVE = {"no_effect_detected"}
 DIRECT = EFFECT | NEGATIVE | {"measured", "below_reporter_threshold"}
-COVERAGE_GOOD = 0.80
 
 
 def group_observations(rows):
@@ -27,7 +30,11 @@ def group_observations(rows):
             key = ("original_publication", pmids[0], *context)
         else:
             key = ("source_record", record["source"], record["source_row"])
-        group = groups.setdefault(key, {**record, "source_records": []})
+        group = groups.setdefault(key, {
+            **record, "source_records": [], "evidence_id": f"{record['source']}/{record['source_row']}",
+            "event_resolution": "exact_junction" if record.get("observed_junction")
+            else "described_category" if record.get("event") else "unmeasured",
+        })
         citation = {k: record[k] for k in ("source", "title", "url", "source_row")}
         group["source_records"].append(citation)
     return list(groups.values())
@@ -50,6 +57,11 @@ def rejected(job, item, error):
         "transcript": None,
         "transcripts": [],
         "candidate_event": None,
+        "event_candidates": [],
+        "sequence_model": None,
+        "evidence_graph": None,
+        "reference_status": "rejected",
+        "catalogue_match": None,
         "predictors": [],
         "evidence": [],
         "evidence_disagreement": False,
@@ -57,13 +69,22 @@ def rejected(job, item, error):
     }
 
 
-def score_item(release, conn, job, item):
+def score_item(release, conn, job, item, genome=None):
     if item["input_error"]:
         return rejected(job, item, item["input_error"])
+    if genome is None and release.reference_metadata is not None:
+        with release.genome(conn) as reference:
+            return score_item(release, conn, job, item, reference)
     try:
-        allele, transcripts = release.load_allele(conn, item["allele"], job["genome_build"])
+        allele, transcripts, known, gap = release.resolve(conn, item["allele"], job["genome_build"], genome)
     except ValueError as error:
         return rejected(job, item, str(error))
+    if gap:
+        return {
+            **rejected(job, item, gap), "status": "manual_review", "variant": allele.key,
+            "reference_status": "verified" if gap == "no_supported_spliced_transcript" else "unavailable",
+            "catalogue_match": False,
+        }
     tissue, assay = job["tissue"], job["assay"]
     hit = transcripts[0]
     selected = dict(hit)
@@ -82,49 +103,39 @@ def score_item(release, conn, job, item):
             (allele.key, tissue, assay),
         )
     ]
+    tx_context = genome.transcript(transcript_id) if genome is not None else None
     for data in external:
         event = data["candidate_junction"]
-        if event and event["strand"] != hit["strand"]:
+        invalid = event and (
+            event["strand"] != hit["strand"]
+            or event.get("transcript") not in (None, transcript_id)
+            or (tx_context is not None
+                and not tx_context.exons[0][0] <= event["left"] < event["right"] <= tx_context.exons[-1][1])
+        )
+        if invalid:
             data["candidate_junction"] = None
     candidates = [x for x in external if x["candidate_junction"] is not None]
-    candidate = None
-    if candidates:
-        # Model scores are incomparable across providers. Preserve each candidate in the evidence.
-        fit = sorted(
-            candidates,
-            key=lambda x: (x["tissue"] != tissue, x["assay"] != assay, x["provider"], x["version"]),
-        )[0]
-        candidate = {**fit["candidate_junction"], "provider": fit["provider"], "version": fit["version"]}
-    support = {"status": "unknown", "reason": "reference_counts_unavailable"}
-    if assay == "bulk_rnaseq":
-        key = (
-            allele.chrom,
-            hit["junction_left_exon_end"],
-            hit["junction_right_exon_start"],
-            hit["strand"],
-            tissue,
-        )
-        coverage = conn.execute(
-            "SELECT body FROM coverage WHERE chrom=? AND left_pos=? AND right_pos=? AND strand=? AND tissue=?",
-            key,
-        ).fetchone()
-        if coverage:
-            support.update(json.loads(coverage["body"]))
-            support["status"] = "supported" if support["fraction"] >= COVERAGE_GOOD else "low"
-            support["reason"] = "annotated_reference_junction_coverage"
-            support["junction"] = {"left": key[1], "right": key[2], "strand": key[3]}
-        else:
-            signal = conn.execute(
-                """SELECT body FROM tissue_reference
-                       WHERE chrom=? AND left_pos=? AND right_pos=? AND strand=? AND tissue=?""",
-                key,
-            ).fetchone()
-            if signal:
-                support.update(json.loads(signal["body"]))
-                support["status"] = "reference_only"
-                support["reason"] = "reference_usage_available_without_per_sample_coverage"
-    else:
-        support["reason"] = "bulk_reference_coverage_does_not_validate_this_assay"
+    candidates.sort(key=lambda x: (x["tissue"] != tissue, x["assay"] != assay, x["provider"], x["version"]))
+    event_rows = [
+        {**data["candidate_junction"], "provider": data["provider"], "version": data["version"],
+         "origin": "licensed_predictor_import", "transcript": transcript_id}
+        for data in candidates
+    ][:3]
+    sequence_model = release.training.get("sequence")
+    sequence = None
+    if genome is not None and sequence_model is not None:
+        vector = sequence_features(genome.read, allele, selected)
+        if vector is not None:
+            estimates = sequence_scores(sequence_model, vector)
+            sequence = {
+                "model": sequence_model["format"], "score_type": "uncalibrated_research_index",
+                **{key: round(value, 6) for key, value in estimates.items()},
+            }
+        native = predict_events(genome.read, allele, tx_context, sequence_model["motifs"])
+        event_rows.extend(native)
+    candidate = event_rows[0] if event_rows else None
+    targets = json.loads(job.get("assay_targets") or "[]")
+    support = assess(conn, allele, selected, candidate, tissue, assay, targets)
     same_assay = {obs["outcome"] for obs in assays if (obs["tissue"], obs["assay"]) == (tissue, assay)}
     all_outcomes = {obs["outcome"] for obs in assays}
     clash = bool(all_outcomes & EFFECT and all_outcomes & NEGATIVE)
@@ -146,12 +157,19 @@ def score_item(release, conn, job, item):
         status, reason = "direct_review", "published_target_assay_observation"
     elif assay == "bulk_rnaseq" and support["status"] != "supported":
         status, reason = "manual_review", "bulk_assay_coverage_" + support["status"]
+    elif support["status"] == "outside_assay_design":
+        status, reason = "manual_review", support["reason"]
+    elif genome is not None and assay == "targeted_rna" and tissue != "blood" and not targets:
+        status, reason = "manual_review", "targeted_specimen_policy_unvalidated"
+    elif genome is not None and not known and sequence is None:
+        status, reason = "manual_review", "sequence_context_unavailable"
     if (
         status == "ranked"
         and scope == "blood_RNA_logistic_ranking"
         and release.training["calibration_serving"]
     ):
         probability = sigmoid(logit_score(model["blood_only_calibrator"], [index]))
+    evidence = group_observations(assays)
     return {
         "ordinal": item["ordinal"],
         "input_variant": item["allele"],
@@ -165,11 +183,16 @@ def score_item(release, conn, job, item):
         "transcript": transcript_id,
         "transcripts": transcripts,
         "candidate_event": candidate,
+        "event_candidates": event_rows,
+        "sequence_model": sequence,
+        "reference_status": "verified",
+        "catalogue_match": known,
         "tissue": tissue,
         "assay": assay,
         "score_scope": scope,
         "tissue_support": support,
-        "evidence": group_observations(assays),
+        "evidence": evidence,
+        "evidence_graph": evidence_graph(allele.key, transcripts, event_rows, evidence),
         "evidence_disagreement": clash,
         "predictors": external,
     }
@@ -181,10 +204,10 @@ def run_one(db, releases, lease_seconds=45, max_attempts=4, stop=None):
         return False
     try:
         release = releases.get(job["release_id"])
-        with release.connect() as conn:
+        with release.connect() as conn, release.genome(conn) as genome:
             while not stop or not stop.is_set():
                 pending = db.pending(job["id"], 24)
-                output = [score_item(release, conn, job, row) for row in pending]
+                output = [score_item(release, conn, job, row, genome) for row in pending]
                 if db.progress(job, output, lease_seconds):
                     LOG.info("Batch completed", extra={"job_id": job["id"], "release_id": job["release_id"]})
                     return True

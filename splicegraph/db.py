@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)",
     """CREATE TABLE IF NOT EXISTS jobs (
@@ -21,6 +21,8 @@ SCHEMA = (
        created_at DOUBLE PRECISION NOT NULL, available_at DOUBLE PRECISION NOT NULL,
        started_at DOUBLE PRECISION, finished_at DOUBLE PRECISION, lease_until DOUBLE PRECISION,
        lease_token TEXT, attempts INTEGER NOT NULL DEFAULT 0, error TEXT,
+       budget INTEGER NOT NULL DEFAULT 20 CHECK(budget BETWEEN 1 AND 4000),
+       assay_targets TEXT NOT NULL DEFAULT '[]', request_format INTEGER NOT NULL DEFAULT 2,
        UNIQUE(owner, idem))""",
     """CREATE TABLE IF NOT EXISTS job_items (
        job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
@@ -29,6 +31,11 @@ SCHEMA = (
     "CREATE INDEX IF NOT EXISTS ready_jobs ON jobs(state, available_at, lease_until)",
     "CREATE INDEX IF NOT EXISTS jobs_owner_created ON jobs(owner,created_at)",
     "CREATE INDEX IF NOT EXISTS results_rank ON job_items(job_id,bucket,score DESC,ordinal)",
+    """CREATE TABLE IF NOT EXISTS research_observations (
+       job_id TEXT NOT NULL, ordinal INTEGER NOT NULL, id TEXT NOT NULL,
+       body TEXT NOT NULL, recorded_at DOUBLE PRECISION NOT NULL,
+       PRIMARY KEY(job_id,ordinal,id),
+       FOREIGN KEY(job_id,ordinal) REFERENCES job_items(job_id,ordinal) ON DELETE CASCADE)""",
 )
 BUCKETS = {"ranked": 0, "direct_review": 1, "manual_review": 2, "rejected": 3}
 
@@ -42,6 +49,10 @@ class JobQuota(Exception):
 
 
 class LeaseLost(Exception):
+    pass
+
+
+class ObservationUnavailable(Exception):
     pass
 
 
@@ -104,6 +115,11 @@ class Database:
             versions = [row["version"] for row in conn.execute("SELECT version FROM schema_version")]
             if not versions:
                 self.sql(conn, "INSERT INTO schema_version(version) VALUES(?)", (SCHEMA_VERSION,))
+            elif versions == [1]:
+                conn.execute("ALTER TABLE jobs ADD COLUMN budget INTEGER NOT NULL DEFAULT 20 CHECK(budget BETWEEN 1 AND 4000)")
+                conn.execute("ALTER TABLE jobs ADD COLUMN assay_targets TEXT NOT NULL DEFAULT '[]'")
+                conn.execute("ALTER TABLE jobs ADD COLUMN request_format INTEGER NOT NULL DEFAULT 1")
+                self.sql(conn, "UPDATE schema_version SET version=?", (SCHEMA_VERSION,))
             elif versions != [SCHEMA_VERSION]:
                 raise ValueError(f"Unsupported job database schema, expected {SCHEMA_VERSION}")
 
@@ -112,7 +128,8 @@ class Database:
             versions = [row["version"] for row in conn.execute("SELECT version FROM schema_version")]
             return versions == [SCHEMA_VERSION]
 
-    def submit(self, owner, idem, request_hash, release, build, tissue, assay, variants, *, quota):
+    def submit(self, owner, idem, request_hash, release, build, tissue, assay, variants, *,
+               quota, budget=20, assay_targets=(), legacy_hash=None):
         with self.connect(write=True) as conn:
             if self.postgres:
                 self.sql(conn, "SELECT pg_advisory_xact_lock(hashtext(?))", (owner,))
@@ -120,7 +137,8 @@ class Database:
             if idem is not None:
                 job = self.sql(conn, "SELECT * FROM jobs WHERE owner=? AND idem=?", (owner, idem)).fetchone()
                 if job is not None:
-                    if job["request_hash"] != request_hash:
+                    key = legacy_hash if job["request_format"] == 1 else request_hash
+                    if job["request_hash"] != key:
                         raise JobConflict
                     return dict(job), False
             active = self.sql(
@@ -134,7 +152,8 @@ class Database:
             self.sql(
                 conn,
                 """INSERT INTO jobs(id,owner,idem,request_hash,release_id,genome_build,tissue,assay,
-                  state,total,created_at,available_at) VALUES(?,?,?,?,?,?,?,?,'queued',?,?,?)""",
+                  state,total,created_at,available_at,budget,assay_targets,request_format)
+                  VALUES(?,?,?,?,?,?,?,?,'queued',?,?,?,?,?,2)""",
                 (
                     job_id,
                     owner,
@@ -147,6 +166,8 @@ class Database:
                     len(variants),
                     issued,
                     issued,
+                    budget,
+                    json.dumps(assay_targets, separators=(",", ":")),
                 ),
             )
             query = "INSERT INTO job_items(job_id,ordinal,allele,input_error) VALUES(?,?,?,?)"
@@ -154,6 +175,13 @@ class Database:
             with conn.cursor() if self.postgres else closing_cursor(conn) as cur:
                 cur.executemany(query.replace("?", "%s") if self.postgres else query, rows)
             return dict(self.sql(conn, "SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()), True
+
+    def by_key(self, owner, idem):
+        if idem is None:
+            return None
+        with self.connect() as conn:
+            row = self.sql(conn, "SELECT * FROM jobs WHERE owner=? AND idem=?", (owner, idem)).fetchone()
+            return dict(row) if row is not None else None
 
     def get(self, owner, job_id):
         with self.connect() as conn:
@@ -172,7 +200,7 @@ class Database:
             ]
 
     def results(self, owner, job_id, offset, limit, status=None):
-        sql = """SELECT i.result, i.bucket,
+        sql = """SELECT i.result, i.bucket, j.state, j.budget,
                    row_number() OVER (PARTITION BY i.bucket ORDER BY i.score DESC NULLS LAST,i.allele NULLS LAST,i.ordinal) AS rank
                  FROM job_items i JOIN jobs j ON i.job_id=j.id
                  WHERE j.id=? AND j.owner=? AND i.result IS NOT NULL"""
@@ -186,14 +214,54 @@ class Database:
         sql += " ORDER BY i.bucket,i.score DESC NULLS LAST,i.allele NULLS LAST,i.ordinal LIMIT ? OFFSET ?"
         with self.connect() as conn:
             count = self.sql(conn, count_sql, params).fetchone()["n"]
-            rows = [
-                {
-                    **json.loads(row["result"]),
-                    "rank": row["rank"] if row["bucket"] == BUCKETS["ranked"] else None,
-                }
-                for row in self.sql(conn, sql, [*params, limit, offset])
-            ]
+            rows = []
+            for row in self.sql(conn, sql, [*params, limit, offset]):
+                rank = row["rank"] if row["bucket"] == BUCKETS["ranked"] else None
+                slot = rank if rank and row["state"] == "completed" and rank <= row["budget"] else None
+                rows.append({**json.loads(row["result"]), "rank": rank, "lab_slot": slot})
             return rows, count
+
+    def allocation(self, owner, job_id, budget):
+        with self.connect() as conn:
+            counts = self.sql(conn, """SELECT COUNT(*) AS n FROM job_items i JOIN jobs j ON i.job_id=j.id
+                WHERE i.job_id=? AND j.owner=? AND i.bucket=?""",
+                              (job_id, owner, BUCKETS["ranked"])).fetchone()["n"]
+        return {"budget": budget, "eligible": counts, "allocated": min(budget, counts),
+                "unfilled": max(0, budget - counts)}
+
+    def record_observation(self, owner, job_id, ordinal, observation_id, data):
+        body = json.dumps(data, allow_nan=False, sort_keys=True, separators=(",", ":"))
+        with self.connect(write=True) as conn:
+            lock = " FOR UPDATE OF i" if self.postgres else ""
+            target = self.sql(conn, """SELECT i.result FROM job_items i JOIN jobs j ON i.job_id=j.id
+                WHERE i.job_id=? AND i.ordinal=? AND j.owner=? AND j.state='completed'""" + lock,
+                              (job_id, ordinal, owner)).fetchone()
+            if not target or not target["result"]:
+                raise ObservationUnavailable
+            variant = json.loads(target["result"])
+            if variant["status"] == "rejected" or variant.get("reference_status") == "unavailable":
+                raise ObservationUnavailable
+            event = data.get("junction")
+            chrom = str(variant["variant"]).split(":", 1)[0]
+            if event and event["chrom"] != chrom:
+                raise ObservationUnavailable
+            existing = self.sql(conn, """SELECT body,recorded_at FROM research_observations
+                WHERE job_id=? AND ordinal=? AND id=?""", (job_id, ordinal, observation_id)).fetchone()
+            if existing:
+                if existing["body"] != body:
+                    raise JobConflict
+                return existing["recorded_at"], False
+            recorded_at = self.clock(conn)
+            self.sql(conn, "INSERT INTO research_observations VALUES(?,?,?,?,?)",
+                     (job_id, ordinal, observation_id, body, recorded_at))
+            return recorded_at, True
+
+    def observations(self, owner, job_id, limit, offset):
+        with self.connect() as conn:
+            return [dict(row) for row in self.sql(conn, """SELECT o.ordinal,o.id,o.body,o.recorded_at
+                FROM research_observations o JOIN jobs j ON j.id=o.job_id
+                WHERE j.id=? AND j.owner=? ORDER BY o.recorded_at,o.ordinal,o.id LIMIT ? OFFSET ?""",
+                                                 (job_id, owner, limit, offset))]
 
     def claim(self, lease_seconds, max_attempts):
         with self.connect(write=True) as conn:

@@ -33,6 +33,11 @@ def main():
             mlflow.log_metric(f"{name}_hits_at_budget", result["confirmed_in_slots"])
             if result["average_precision_on_scored"] is not None:
                 mlflow.log_metric(f"{name}_average_precision", result["average_precision_on_scored"])
+        if sequence := release.benchmark.get("sequence_challenge"):
+            for policy, row in sequence["primary_noncanonical_exonic_reporter"]["matched_budget_50"].items():
+                mlflow.log_metric(f"exonic_reporter_{policy}_hits_at_50", row["confirmed_in_slots"])
+            for name in ("eligible", "with_candidate", "top1", "top3"):
+                mlflow.log_metric(f"exact_exon_skip_{name}", sequence["drost_exact_exon_skip_audit"][name])
         for artifact in ("release.json", "release.sig", "benchmark.json", "model.json"):
             mlflow.log_artifact(str(release.path / artifact))
 

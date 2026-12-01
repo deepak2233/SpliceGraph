@@ -15,12 +15,13 @@ services:
     restart: unless-stopped
   api:
     build: .
-    image: splicegraph-workbench:1.0.0
+    image: splicegraph-workbench:2.0.0
     environment: &environment
       SPLICEGRAPH_DB_URL: ${SPLICEGRAPH_DB_URL:?Set SPLICEGRAPH_DB_URL}
       SPLICEGRAPH_MODE: ${SPLICEGRAPH_MODE:-demo}
       SPLICEGRAPH_API_KEYS_FILE: ${SPLICEGRAPH_API_KEYS_FILE:-}
-      SPLICEGRAPH_ACTIVE_RELEASE: ${SPLICEGRAPH_ACTIVE_RELEASE:-sg-20261201-public-2}
+      SPLICEGRAPH_ACTIVE_RELEASE: ${SPLICEGRAPH_ACTIVE_RELEASE:-sg-20261202-sequence-2}
+      SPLICEGRAPH_TRUST_KEY: ${SPLICEGRAPH_TRUST_KEY:-data/release-public.pem}
     depends_on:
       db:
         condition: service_healthy
@@ -37,7 +38,7 @@ services:
       timeout: 5s
       retries: 4
   worker:
-    image: splicegraph-workbench:1.0.0
+    image: splicegraph-workbench:2.0.0
     build: .
     command: ["splicegraph", "worker"]
     environment: *environment

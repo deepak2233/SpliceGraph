@@ -87,7 +87,7 @@ def records(sheet, header_row, required):
 class References:
     """Shared build, RefSeq crosswalk and GENCODE overlap index for all cohorts."""
 
-    def __init__(self, root):
+    def __init__(self, root, *, all_basic=False, load_crosswalk=True):
         import py2bit
         from pyliftover import LiftOver
 
@@ -95,9 +95,10 @@ class References:
         self.chain = LiftOver(str(root / "lift.chain.gz"))
         self.transcripts = defaultdict(list)
         self.refseq = {}
-        self.load_refseq(root / "refseq.tsv.gz")
+        if load_crosswalk:
+            self.load_refseq(root / "refseq.tsv.gz")
         mane = self.load_mane(root / "mane.gz")
-        self.load_gencode(root / "annotation.gtf.gz", mane)
+        self.load_gencode(root / "annotation.gtf.gz", mane, all_basic=all_basic)
 
     def load_refseq(self, path):
         with gzip.open(path, "rt") as handle:
@@ -123,7 +124,7 @@ class References:
         with gzip.open(path, "rt") as handle:
             return {row["Ensembl_nuc"]: row["MANE_status"] for row in csv.DictReader(handle, delimiter="\t")}
 
-    def load_gencode(self, path, mane):
+    def load_gencode(self, path, mane, *, all_basic=False):
         metadata = {}
         exon_maps = defaultdict(list)
         with gzip.open(path, "rt") as handle:
@@ -158,9 +159,12 @@ class References:
             representative = [t for t in group if t.status in MANE_STATUS.values()]
             if not representative:
                 representative = sorted(group, key=lambda t: (-len(t.exons), t.accession))[:1]
-            for t in representative:
+            for t in group if all_basic else representative:
                 for bucket in range(t.exons[0][0] // BIN, t.exons[-1][1] // BIN + 1):
                     self.transcripts[t.chrom, bucket].append(t)
+
+    def unique_transcripts(self):
+        return {tx.accession: tx for group in self.transcripts.values() for tx in group}.values()
 
     def base(self, allele):
         try:
@@ -218,6 +222,44 @@ class References:
                 ref, alt = ref.translate(COMPLEMENT), alt.translate(COMPLEMENT)
             return Allele(chrom, position, ref, alt)
         raise ValueError("unmapped_HGVS")
+
+    def exon_skip_junction(self, accession, rna):
+        """Map only a single complete coding-exon deletion on the declared RefSeq transcript."""
+        match = re.fullmatch(
+            r"(NM_\d+)(?:\.(\d+))?(?:\([^()]+\))?:r\.([1-9]\d*)_([1-9]\d*)del(?:,\s*p\.[^;\[\]]*)?",
+            str(rna).strip(),
+        )
+        if not match or not accession or "." not in accession or str(rna).count("r.") != 1:
+            return None
+        base, version = accession.split(".", 1)
+        if match[1] != base or (match[2] and match[2] != version):
+            return None
+        refseq = self.refseq.get(accession)
+        if not refseq:
+            return None
+        chrom, strand, cds_start, cds_end, exons = refseq
+        indexes = range(len(exons)) if strand == "+" else reversed(range(len(exons)))
+        coding = 0
+        first, last = int(match[3]), int(match[4])
+        for ix in indexes:
+            start, end = exons[ix]
+            low, high = max(cds_start, start), min(cds_end, end)
+            if low > high:
+                continue
+            count = high - low + 1
+            if (
+                (coding + 1, coding + count) == (first, last)
+                and 0 < ix < len(exons) - 1 and (low, high) == (start, end)
+            ):
+                return {
+                    "chrom": chrom.removeprefix("chr"), "left": exons[ix - 1][1],
+                    "right": exons[ix + 1][0], "strand": strand,
+                    "kind": "exon_skipping", "transcript": accession,
+                    "reported_rna": f"r.{first}_{last}del",
+                    "mapping": "source_RNA_HGVS_complete_internal_exon",
+                }
+            coding += count
+        return None
 
 
 def observation(
@@ -461,6 +503,7 @@ def ingest_drost(root, ref, counts):
             "Aberrant splicing observed?",
             "WT trancript present?",
             "Effect category",
+            "Variant nomenclature after mRNA splicing analysis",
         )
         tissues = {
             "blood": "blood",
@@ -534,6 +577,13 @@ def ingest_drost(root, ref, counts):
                 transcript=transcript.group(0) if transcript else None,
                 controls="reference_observed" if control == "yes" else "unknown",
             )
+            if outcome == "effect" and item["event"] == "exon_skipping":
+                junction = ref.exon_skip_junction(
+                    item["transcript"], row["Variant nomenclature after mRNA splicing analysis"],
+                )
+                if junction and junction["chrom"] == mapped[1].chrom:
+                    item["observed_junction"] = junction
+                    counts["exact_exon_skip_junctions_mapped"] += 1
             scores = {}
             if match:
                 deltas = [

@@ -43,10 +43,12 @@ with DAG(
     )
     train = command(
         "train",
-        'splicegraph train --prepared "$SG_WORK/$SG_RUN/prepared" --model "$SG_WORK/$SG_RUN/model.json"',
+        'splicegraph train --inputs "$SG_WORK/inputs" --prepared "$SG_WORK/$SG_RUN/prepared" '
+        '--model "$SG_WORK/$SG_RUN/model.json"',
     )
     benchmark = command(
         "benchmark",
-        'splicegraph benchmark --prepared "$SG_WORK/$SG_RUN/prepared" --model "$SG_WORK/$SG_RUN/model.json" --report "$SG_WORK/$SG_RUN/benchmark.json"',
+        'splicegraph benchmark --inputs "$SG_WORK/inputs" --prepared "$SG_WORK/$SG_RUN/prepared" '
+        '--model "$SG_WORK/$SG_RUN/model.json" --report "$SG_WORK/$SG_RUN/benchmark.json"',
     )
     fetch >> prepare >> train >> benchmark

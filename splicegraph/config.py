@@ -10,7 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 from secrets import compare_digest
 
-DEFAULT_RELEASE = "sg-20261201-public-2"
+DEFAULT_RELEASE = "sg-20261202-sequence-2"
 LABEL = re.compile(r"[A-Za-z0-9._-]{3,80}")
 HEX = re.compile(r"[0-9a-f]{64}")
 

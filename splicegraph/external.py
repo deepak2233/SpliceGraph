@@ -13,6 +13,7 @@ from .genome import Allele, chromosome
 PROVIDERS = {"SpliceAI", "Pangolin", "SpliceAI2", "AlphaGenome2", "AbSplice", "SpliceVault"}
 TISSUES = {"blood", "fibroblasts", "k562", "hepg2", "hek293t", "reporter_cells"}
 ASSAYS = {"targeted_rna", "bulk_rnaseq", "reporter"}
+SITES = ("acceptor_gain", "acceptor_loss", "donor_gain", "donor_loss")
 
 
 def verify_url(value):
@@ -23,7 +24,7 @@ def verify_url(value):
 
 
 def parse_scores(file, observed):
-    """Accept normalized TSV exports for observed reference-checked alleles only."""
+    """Accept normalized TSV exports for reference-checked alleles."""
     if file is None:
         return
     required = {"provider", "version", "variant", "tissue", "assay", "score", "source", "terms"}
@@ -40,7 +41,7 @@ def parse_scores(file, observed):
             if tissue not in TISSUES | {"all"} or assay not in ASSAYS | {"all"}:
                 raise ValueError(f"Invalid predictor condition on row {line}")
             allele = Allele.parse(row["variant"])
-            if allele.key not in observed:
+            if not (observed(allele) if callable(observed) else allele.key in observed):
                 continue
             score = float(row["score"])
             if not math.isfinite(score) or not 0 <= score <= 1:
@@ -50,6 +51,15 @@ def parse_scores(file, observed):
                 raise ValueError(f"Duplicate or unlicensed predictor row {line}")
             seen.add(key)
             event = None
+            site_deltas = {}
+            for kind in SITES:
+                delta, position = row.get(kind + "_score"), row.get(kind + "_position")
+                if not (delta or position):
+                    continue
+                value, coordinate = float(delta), int(position)
+                if not 0 <= value <= 1 or not 1 <= coordinate <= 300_000_000:
+                    raise ValueError(f"Invalid splice-site delta on predictor row {line}")
+                site_deltas[kind] = {"score": value, "position": coordinate}
             if any(row.get(k) for k in ("junction_left", "junction_right", "strand")):
                 left, right, strand = int(row["junction_left"]), int(row["junction_right"]), row["strand"]
                 if left < 1 or right <= left or strand not in ("+", "-") or right > 300_000_000:
@@ -60,6 +70,7 @@ def parse_scores(file, observed):
                     "right": right,
                     "strand": strand,
                     "kind": row.get("event_type") or "reported_candidate_junction",
+                    "transcript": row.get("transcript") or None,
                 }
             yield (
                 provider,
@@ -70,6 +81,7 @@ def parse_scores(file, observed):
                     "assay": assay,
                     "score": score,
                     "candidate_junction": event,
+                    "site_deltas": site_deltas,
                     "source": verify_url(row["source"]),
                     "terms": row["terms"][:160],
                 },

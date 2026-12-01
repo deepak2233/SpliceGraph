@@ -14,7 +14,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from splicegraph.api import create_app
-from splicegraph.config import DEFAULT_RELEASE, Settings
+from splicegraph.config import Settings
 from splicegraph.db import Database, LeaseLost
 from splicegraph.genome import Allele, Transcript, read_vcf
 from splicegraph.release import Releases
@@ -23,11 +23,13 @@ from splicegraph.worker import run_one
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT / "data/releases"
 KEY = PROJECT / "data/release-public.pem"
+DEFAULT_RELEASE = "sg-20261201-public-2"
 
 
 def settings_for(path, **extra):
     return Settings(
-        database_url=f"sqlite:///{path}", release_root=ROOT, trust_key=KEY, demo_job_quota=100, **extra
+        database_url=f"sqlite:///{path}", release_root=ROOT, trust_key=KEY, demo_job_quota=100,
+        active_release=DEFAULT_RELEASE, **extra
     )
 
 
@@ -291,6 +293,7 @@ class PostgreSQLTests(unittest.TestCase):
                 trust_key=KEY,
                 mode="lab",
                 keys_path=keys,
+                active_release=DEFAULT_RELEASE,
             )
             db = Database(settings.database_url)
             releases = Releases(ROOT, KEY)

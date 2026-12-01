@@ -6,6 +6,19 @@ const titles = {
   reporter_cells: "Reporter cells", targeted_rna: "Targeted RNA", bulk_rnaseq: "Bulk RNA sequencing",
   reporter: "Reporter assay", ranked: "Ranked", direct_review: "Direct review", manual_review: "Manual review",
   rejected: "Rejected", no_effect_detected: "No effect detected", effect: "Effect observed",
+  outside_hosted_reference_panel: "Outside the hosted reference panel",
+  reference_base_ambiguous: "Reference base is ambiguous",
+  no_supported_spliced_transcript: "No supported spliced transcript at this position",
+  reference_mismatch: "REF allele does not match the reference",
+  liftover_missing_or_ambiguous: "No unique GRCh37 to GRCh38 mapping",
+  VCF_reference_build_mismatch: "VCF reference and selected build disagree",
+  event_outside_declared_target_window: "The event falls outside the declared targets",
+  declared_target_window: "The event fits a declared target. Assay detection remains unverified.",
+  targeted_specimen_policy_unvalidated: "No validated ranker for this specimen",
+  sequence_context_unavailable: "Reference flanks are unavailable",
+  sequence: "SpliceGraph sequence model", Pangolin: "Pangolin (published)",
+  exon_skipping: "Exon skipping", intron_retention: "Intron retention",
+  cryptic_donor: "Cryptic donor", cryptic_acceptor: "Cryptic acceptor",
   observed: "Observed", measured: "Measurement available", unsupported_allele: "Only single-base substitutions are supported",
   duplicate_allele: "Duplicate allele", outside_reference_checked_published_catalogue: "Outside the published catalogue",
   unmapped_observed_GRCh37_variant: "No verified GRCh37 mapping in this release",
@@ -50,13 +63,19 @@ function rememberHostedBatch(batch) {
 }
 
 function variantColumns(vcf) {
-  const output = ["#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO"];
+  const columns = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO";
+  const output = [];
   let header = false;
   for (const row of vcf.split(/\r?\n/)) {
+    if (row.startsWith("##reference=")) {
+      const assembly = (row.slice(12).match(/\b(?:GRCh3[78]|hg19|hg38)\b/ig) || []).join(" ");
+      if (assembly) output.push("##reference=" + assembly);
+    }
     if (!row.trim() || row.startsWith("##")) continue;
     const fields = row.split("\t");
-    if (fields[0] === "#CHROM" && fields.length >= 8) {
+    if (fields[0] === "#CHROM" && !header && fields.slice(0, 8).join("\t") === columns) {
       header = true;
+      output.push(columns);
       continue;
     }
     if (!header || fields.length < 8) throw new Error("Check the tab-delimited VCF header and variant columns.");
@@ -107,6 +126,7 @@ function chosenAssay() {
   const select = get("tissue");
   for (const option of select.options) option.hidden = bulk !== ["blood", "fibroblasts"].includes(option.value);
   if (select.selectedOptions[0]?.hidden) select.value = bulk ? "blood" : "k562";
+  get("target-design").hidden = get("assay").value !== "targeted_rna";
 }
 
 async function examples() {
@@ -119,6 +139,22 @@ async function examples() {
   } catch (error) {
     formMessage(error.message, true);
   }
+}
+
+function referenceExamples() {
+  if (!state.referenceExamples?.length) return;
+  get("variants").value = state.referenceExamples.map((item) => item.variant).join("\n");
+  get("build").value = "GRCh38";
+  formMessage(state.referenceExamples.length + " published variants outside the catalogue loaded.");
+  get("variants").focus();
+}
+
+function declaredTargets() {
+  return get("targets").value.trim().split(/\r?\n/).filter((line) => line.trim()).map((line) => {
+    const match = /^((?:chr)?(?:[0-9]{1,2}|X|Y)):([0-9]+)-([0-9]+)(?::([+-]))?$/i.exec(line.trim());
+    if (!match) throw new Error("Enter target intervals as CHROM:START-END in GRCh38.");
+    return {chrom: match[1], start: Number(match[2]), end: Number(match[3]), strand: match[4] || null};
+  });
 }
 
 async function search(event) {
@@ -160,14 +196,16 @@ async function submit(event) {
   event.preventDefault();
   const raw = get("variants").value.trim();
   if (!raw) {
-    formMessage("Enter a published variant or load the examples.", true);
+    formMessage("Enter a human SNV or load the examples.", true);
     return;
   }
-  const body = {genome_build: get("build").value, tissue: get("tissue").value, assay: get("assay").value};
+  const body = {genome_build: get("build").value, tissue: get("tissue").value, assay: get("assay").value,
+    budget: get("budget").valueAsNumber};
   get("submit").disabled = true;
   formMessage("Submitting batch.");
   try {
-    if (raw.startsWith("#")) body.vcf = state.mode === "hosted" ? variantColumns(raw) : raw;
+    if (body.assay === "targeted_rna") body.assay_targets = declaredTargets();
+    if (raw.startsWith("#")) body.vcf = variantColumns(raw);
     else body.variants = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     if (state.mode === "hosted") {
       const batch = await api("/v1/analysis", {
@@ -207,6 +245,14 @@ function jobStatus(job) {
   get("result-list").hidden = !finished || job.complete === 0;
 }
 
+function showAllocation(plan) {
+  const area = get("allocation");
+  area.hidden = !plan;
+  area.textContent = plan
+    ? plan.allocated + " of " + plan.budget + " lab slots assigned · " + plan.eligible + " ranked · " + plan.unfilled + " unfilled"
+    : "";
+}
+
 async function openJob(id) {
   if (state.wait) clearTimeout(state.wait);
   state.job = id;
@@ -214,10 +260,12 @@ async function openJob(id) {
   get("filter").value = "";
   get("detail").hidden = true;
   state.detail = null;
+  showAllocation(null);
   if (state.mode === "hosted") {
     const batch = hostedBatches.find((item) => item.job.id === id);
     if (!batch) return;
     jobStatus(batch.job);
+    showAllocation(batch.allocation);
     await loadRows();
     await history();
     return;
@@ -231,6 +279,10 @@ async function poll(id) {
     if (state.job !== id) return;
     jobStatus(job);
     if (["completed", "failed"].includes(job.state)) {
+      if (job.state === "completed") {
+        const plan = await api("/v1/jobs/" + id + "/allocation");
+        if (state.job === id) showAllocation(plan);
+      }
       if (job.complete) await loadRows();
       await history();
     } else {
@@ -278,12 +330,13 @@ async function loadRows() {
     variant.append(action);
     const summary = node("td");
     summary.append(pill(row.status));
-    tr.append(node("td", row.rank ?? "—"), variant, node("td", row.gene || "—"), summary, node("td", row.evidence.length || "—"));
+    tr.append(node("td", row.rank ?? "—"), node("td", row.lab_slot ?? "—"), variant,
+      node("td", row.gene || "—"), summary, node("td", row.evidence.length || "—"));
     target.append(tr);
   }
   if (!payload.results.length) {
     const tr = node("tr"), td = node("td", "No results in this view.", "quiet");
-    td.colSpan = 5;
+    td.colSpan = 6;
     tr.append(td);
     target.append(tr);
   }
@@ -332,10 +385,27 @@ function drawJunction() {
   ctx.fillText(String(right), x2, 115);
   ctx.font = "11px sans-serif";
   ctx.fillText("Nearest annotated exon join", width / 2, 133);
-  const candidate = row.candidate_event, line = [hit.status, "strand " + hit.strand, hit.distance + " bases to " + hit.nearest_site];
-  if (candidate) line.push("Candidate from " + candidate.provider + " " + candidate.left + "–" + candidate.right);
+  const line = [hit.status, "strand " + hit.strand, hit.distance + " bases to " + hit.nearest_site];
   note.textContent = line.join(" · ");
   visual.setAttribute("aria-label", "Variant at " + pos + ". Closest annotated junction " + left + " to " + right + ".");
+}
+
+function displayEvents(row) {
+  const target = get("event-candidates");
+  target.replaceChildren();
+  const events = row.event_candidates || (row.candidate_event ? [row.candidate_event] : []);
+  if (!events.length) target.append(node("p", "No mapped event candidate.", "quiet"));
+  for (const event of events) {
+    const card = node("article", null, "evidence-item");
+    card.append(node("strong", nameOf(event.kind)));
+    const coords = event.retained_interval
+      ? "Retained interval " + event.retained_interval.join("–")
+      : "Junction " + event.left + "–" + event.right;
+    card.append(node("p", "Chr " + event.chrom + " · " + coords + " · strand " + event.strand));
+    card.append(node("p", [event.transcript, event.provider, event.version].filter(Boolean).join(" · "), "quiet"));
+    target.append(card);
+  }
+  if (events.length) target.append(node("p", "Candidate events require RNA assay confirmation.", "quiet"));
 }
 
 function showDetail(row, from) {
@@ -343,7 +413,10 @@ function showDetail(row, from) {
   state.previousFocus = from;
   get("detail").hidden = false;
   get("detail-title").textContent = [row.gene, row.variant || row.input_variant || "Input " + row.ordinal].filter(Boolean).join(" · ");
-  get("detail-meta").textContent = nameOf(row.status) + " · " + nameOf(row.reason);
+  get("detail-meta").textContent = [nameOf(row.status), nameOf(row.reason),
+    row.lab_slot ? "Lab slot " + row.lab_slot : null,
+    row.catalogue_match === false && row.reference_status === "verified" ? "Outside published catalogue" : null,
+  ].filter(Boolean).join(" · ");
   const select = get("transcripts");
   select.replaceChildren();
   row.transcripts.forEach((tx, i) => {
@@ -354,7 +427,7 @@ function showDetail(row, from) {
   select.disabled = row.transcripts.length === 0;
   get("disagreement").hidden = !row.evidence_disagreement;
   const coverage = row.tissue_support;
-  get("coverage").textContent = coverage.status === "reference_only"
+  get("coverage").textContent = coverage.reference_psi != null
     ? "GTEx reference PSI " + fmt(coverage.reference_psi, 3) + " · median site reads " +
       fmt(coverage.median_site_reads, 1) + " · per-sample coverage unavailable."
     : coverage.fraction == null
@@ -365,6 +438,13 @@ function showDetail(row, from) {
     ? nameOf(row.score_scope) + (row.ranking_score == null ? "" : " · rank score " + fmt(row.ranking_score)) +
       (row.probability == null ? "" : " · calibrated estimate " + fmt(row.probability * 100, 1) + "%")
     : "Ranking unavailable.";
+  const estimates = row.sequence_model, sequence = get("sequence-score");
+  sequence.hidden = !estimates;
+  sequence.textContent = estimates
+    ? "Sequence research indices · blood RNA " + fmt(estimates.blood_rna) +
+      " · reporter loss " + fmt(estimates.reporter_loss) + " · signed reporter change " + fmt(estimates.reporter_delta)
+    : "";
+  displayEvents(row);
   const evidence = get("evidence");
   evidence.replaceChildren();
   if (!row.evidence.length) evidence.append(node("p", "No observations for this input.", "quiet"));
@@ -373,6 +453,10 @@ function showDetail(row, from) {
     article.append(node("strong", nameOf(obs.outcome)));
     article.append(node("p", [nameOf(obs.assay), nameOf(obs.tissue), obs.event && nameOf(obs.event)].filter(Boolean).join(" · ")));
     if (obs.measurement != null) article.append(node("p", fmt(obs.measurement, 3) + " " + obs.unit));
+    if (obs.observed_junction) {
+      const j = obs.observed_junction;
+      article.append(node("p", "Observed junction · chr " + j.chrom + " · " + j.left + "–" + j.right + " · strand " + j.strand));
+    }
     if (obs.caveat) article.append(node("p", obs.caveat));
     const references = obs.source_records || [obs];
     for (const source of references) {
@@ -498,7 +582,22 @@ async function renderBenchmark() {
     const sources = node("section", null, "card benchmark-card");
     sources.append(node("h2", "Evaluation scope"));
     for (const note of report.limitations) sources.append(node("p", note, "quiet"));
-    target.append(result, comparison, sources);
+    target.append(result, comparison);
+    const challenge = report.sequence_challenge;
+    if (challenge) {
+      const card = node("section", null, "card benchmark-card");
+      card.append(node("h2", "Independent noncanonical exonic reporter challenge"));
+      card.append(node("p", "Smith and Kitzman. Tested genes were held out from sequence training.", "quiet"));
+      const comparisonTable = node("div", null, "scroll-table");
+      comparisonTable.append(benchmarkTable(challenge.primary_noncanonical_exonic_reporter.matched));
+      card.append(comparisonTable);
+      const events = challenge.drost_exact_exon_skip_audit;
+      if (events) card.append(node("p", "Drost exact exon skips · " + events.top1 + "/" + events.eligible +
+        " first candidate · " + events.top3 + "/" + events.eligible + " within three candidates", "quiet"));
+      for (const note of challenge.limitations) card.append(node("p", note, "quiet"));
+      target.append(card);
+    }
+    target.append(sources);
   } catch (error) {
     target.replaceChildren(node("p", error.message, "quiet"));
   }
@@ -524,6 +623,7 @@ async function start() {
   get("assay").addEventListener("change", chosenAssay);
   get("key").addEventListener("change", history);
   get("samples").addEventListener("click", examples);
+  get("reference-samples").addEventListener("click", referenceExamples);
   get("empty-examples").addEventListener("click", examples);
   get("download").addEventListener("click", download);
   get("transcripts").addEventListener("change", drawJunction);
@@ -549,14 +649,16 @@ async function start() {
   try {
     const info = await api("/v1/release");
     state.mode = info.mode;
+    state.referenceExamples = info.reference_examples || [];
+    get("reference-samples").hidden = state.referenceExamples.length === 0;
     get("lab-key").hidden = state.mode !== "lab";
     get("edition").textContent = state.mode === "lab" ? "Research workspace" : "Research demo";
     get("release-id").textContent = info.release_id;
     get("release-count").textContent = info.observed_catalog_alleles.toLocaleString() + " published variants";
-    if (state.mode === "hosted") {
-      get("input-help").textContent = "One published human allele per line. Up to " + info.max_batch_variants + " variants per batch.";
-      restoreHostedBatches();
-    }
+    const scope = info.reference_scope === "panel" ? "The hosted demo uses a GRCh38 reference panel. Use public variants."
+      : info.reference_scope === "genome" ? "Human GRCh38 nuclear reference enabled." : "Published variants in this release.";
+    get("input-help").textContent = scope + " Up to " + info.max_batch_variants + " alleles per batch.";
+    if (state.mode === "hosted") restoreHostedBatches();
     get("submit").disabled = false;
     await history();
   } catch (error) {

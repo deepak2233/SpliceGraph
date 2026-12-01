@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import re
 import time
 from contextlib import asynccontextmanager
@@ -17,13 +18,13 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from . import __version__
 from .config import Keys, Principal, Settings
-from .db import BUCKETS, Database, JobConflict, JobQuota
-from .genome import Allele, read_vcf
+from .db import BUCKETS, Database, JobConflict, JobQuota, ObservationUnavailable
+from .genome import Allele, chromosome, read_vcf
 from .release import Releases, json_encode
 from .worker import score_item
 
@@ -35,13 +36,34 @@ Status = Literal["ranked", "direct_review", "manual_review", "rejected"]
 MAX_HOSTED_BATCH = 200
 
 
+class AssayInterval(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    chrom: str = Field(max_length=5)
+    start: int = Field(ge=1, le=300_000_000)
+    end: int = Field(ge=1, le=300_000_000)
+    strand: Literal["+", "-"] | None = None
+
+    @field_validator("chrom")
+    @classmethod
+    def normalize_chromosome(cls, value):
+        return chromosome(value)
+
+    @model_validator(mode="after")
+    def ordered_interval(self):
+        if self.start >= self.end:
+            raise ValueError("The end coordinate must follow the start coordinate")
+        return self
+
+
 class JobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     genome_build: Literal["GRCh37", "GRCh38"] = "GRCh38"
     tissue: Literal["blood", "fibroblasts", "k562", "hepg2", "hek293t", "reporter_cells"] = "blood"
     assay: Literal["targeted_rna", "bulk_rnaseq", "reporter"] = "targeted_rna"
-    variants: list[Annotated[str, Field(max_length=100)]] | None = None
+    variants: list[Annotated[str, Field(max_length=100)]] | None = Field(default=None, max_length=4000)
     vcf: str | None = None
+    budget: int = Field(default=20, ge=1, le=4000)
+    assay_targets: list[AssayInterval] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
     def request_contract(self):
@@ -52,6 +74,28 @@ class JobRequest(BaseModel):
         samples = {"blood", "fibroblasts"}
         if (self.assay == "reporter") == (self.tissue in samples):
             raise ValueError("Select a tissue or cell type appropriate for the assay")
+        if self.assay_targets and self.assay != "targeted_rna":
+            raise ValueError("Declared targets are available for targeted RNA only")
+        return self
+
+
+class ObservationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    ordinal: int = Field(ge=1, le=4000)
+    id: str = Field(min_length=8, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")
+    outcome: Literal["effect", "no_effect_detected", "inconclusive", "unmeasured"]
+    controls: Literal["adequate", "inadequate", "unknown"]
+    event_kind: Literal["exon_skipping", "intron_retention", "cryptic_donor", "cryptic_acceptor", "other"] | None = None
+    junction: AssayInterval | None = None
+
+    @model_validator(mode="after")
+    def consistent_observation(self):
+        if self.outcome in ("effect", "no_effect_detected") and self.controls != "adequate":
+            raise ValueError("Interpretable outcomes require adequate controls")
+        if (self.event_kind or self.junction) and self.outcome != "effect":
+            raise ValueError("Positive event evidence requires an observed effect")
+        if self.junction and (not self.event_kind or self.junction.strand is None):
+            raise ValueError("A measured junction requires an event kind and strand")
         return self
 
 
@@ -73,23 +117,39 @@ def public_job(job):
             "total",
             "attempts",
             "error",
+            "budget",
         )
     } | {name: iso(job[name]) for name in ("created_at", "started_at", "finished_at")}
 
 
-def normalize_entries(job, release, maximum):
-    raw = read_vcf(job.vcf, maximum) if job.vcf is not None else job.variants
+def parse_entries(job, maximum):
+    raw = read_vcf(job.vcf, maximum, job.genome_build) if job.vcf is not None else job.variants
     if len(raw) > maximum:
         raise ValueError("too_many_alleles")
+    parsed = []
+    for entry in raw:
+        try:
+            parsed.append((Allele.parse(entry).key, None, None))
+        except ValueError as error:
+            parsed.append((None, str(error), sha256(entry.encode()).hexdigest()))
+    return parsed
+
+
+def normalize_entries(job, release, entries):
     inputs = []
     seen = set()
-    with release.connect() as conn:
-        for entry in raw:
+    with release.connect() as conn, release.genome(conn) as genome:
+        for input_allele, error, _ in entries:
+            if error:
+                inputs.append((None, error))
+                continue
             try:
-                input_allele = Allele.parse(entry).key
-                canonical, _ = release.load_allele(conn, input_allele, job.genome_build)
+                if genome is None:
+                    canonical, _ = release.load_allele(conn, input_allele, job.genome_build)
+                else:
+                    canonical, _ = genome.check(Allele.parse(input_allele), job.genome_build)
             except ValueError as error:
-                inputs.append((None, str(error)))
+                inputs.append((input_allele if genome is not None else None, str(error)))
                 continue
             if canonical.key in seen:
                 inputs.append((input_allele, "duplicate_allele"))
@@ -97,6 +157,16 @@ def normalize_entries(job, release, maximum):
             seen.add(canonical.key)
             inputs.append((input_allele, None))
     return inputs
+
+
+def assay_targets(body, release):
+    ranges = {json_encode(x.model_dump()): x.model_dump() for x in body.assay_targets}
+    output = [ranges[key] for key in sorted(ranges)]
+    if release.reference_metadata is not None:
+        contigs = release.reference_metadata["contigs"]
+        if any(x["end"] > contigs[x["chrom"]] for x in output):
+            raise ValueError("assay_target_outside_GRCh38_chromosome")
+    return output
 
 
 def escaped_csv(value):
@@ -125,6 +195,14 @@ def csv_results(rows):
         "tissue",
         "release_id",
         "evidence_rows",
+        "lab_slot",
+        "reference_status",
+        "catalogue_match",
+        "event_kind",
+        "event_left",
+        "event_right",
+        "event_strand",
+        "assay_support",
     )
     buffer = StringIO()
     out = csv.writer(buffer)
@@ -135,12 +213,21 @@ def csv_results(rows):
             for item in row["evidence"]
             for citation in item.get("source_records", [item])
         )
-        out.writerow([escaped_csv(row.get(c) if c != "evidence_rows" else evidence_rows) for c in columns])
+        event = row.get("candidate_event") or {}
+        extras = {
+            "evidence_rows": evidence_rows,
+            "event_kind": event.get("kind"),
+            "event_left": event.get("left"),
+            "event_right": event.get("right"),
+            "event_strand": event.get("strand"),
+            "assay_support": row["tissue_support"]["status"],
+        }
+        out.writerow([escaped_csv(extras.get(c, row.get(c))) for c in columns])
     return buffer.getvalue()
 
 
-async def read_batch(request, max_body):
-    if request.headers.get("content-type", "").partition(";")[0].lower() != "application/json":
+async def read_batch(request, max_body, model=JobRequest):
+    if request.headers.get("content-type", "").partition(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "application_json_required")
     content = bytearray()
     async for block in request.stream():
@@ -148,7 +235,7 @@ async def read_batch(request, max_body):
             raise HTTPException(413, "request_too_large")
         content.extend(block)
     try:
-        return JobRequest.model_validate_json(content)
+        return model.model_validate_json(content)
     except ValidationError as error:
         detail = [
             {"field": ".".join(map(str, x["loc"])), "type": x["type"]}
@@ -159,13 +246,15 @@ async def read_batch(request, max_body):
 
 def analyze_inline(release, body, maximum):
     now = time.time()
-    inputs = normalize_entries(body, release, maximum)
+    inputs = normalize_entries(body, release, parse_entries(body, maximum))
     job = {
         "id": uuid4().hex,
         "release_id": release.release_id,
         "genome_build": body.genome_build,
         "tissue": body.tissue,
         "assay": body.assay,
+        "budget": body.budget,
+        "assay_targets": json_encode(assay_targets(body, release)),
         "state": "completed",
         "attempts": 1,
         "error": None,
@@ -174,9 +263,9 @@ def analyze_inline(release, body, maximum):
         "total": len(inputs),
         "complete": len(inputs),
     }
-    with release.connect() as conn:
+    with release.connect() as conn, release.genome(conn) as genome:
         rows = [
-            score_item(release, conn, job, {"ordinal": i, "allele": allele, "input_error": error})
+            score_item(release, conn, job, {"ordinal": i, "allele": allele, "input_error": error}, genome)
             for i, (allele, error) in enumerate(inputs, start=1)
         ]
     rows.sort(
@@ -190,8 +279,12 @@ def analyze_inline(release, body, maximum):
     )
     for i, row in enumerate(rows, start=1):
         row["rank"] = i if row["status"] == "ranked" else None
+        row["lab_slot"] = i if row["rank"] is not None and i <= body.budget else None
     job["finished_at"] = time.time()
-    return {"job": public_job(job), "results": rows, "csv": csv_results(rows)}
+    ranked = sum(row["rank"] is not None for row in rows)
+    allocation = {"budget": body.budget, "eligible": ranked, "allocated": min(body.budget, ranked),
+                  "unfilled": max(0, body.budget - ranked)}
+    return {"job": public_job(job), "results": rows, "csv": csv_results(rows), "allocation": allocation}
 
 
 def create_app(settings=None):
@@ -295,6 +388,11 @@ def create_app(settings=None):
             "external_scores_loaded": m["external_scores_sha256"] is not None,
             "coverage_loaded": m["coverage_sha256"] is not None,
             "tissue_reference_junctions": m["tissue_reference_junctions"],
+            "sequence_model_available": "sequence" in release.training,
+            "reference_scope": release.reference_metadata["scope"] if release.reference_metadata
+            else "published_catalogue",
+            "panel_bases": (release.reference_metadata or {}).get("panel_bases", 0),
+            "reference_examples": (release.reference_metadata or {}).get("examples", []),
         }
 
     @app.get("/v1/examples")
@@ -360,9 +458,19 @@ def create_app(settings=None):
 
         def queue():
             release = releases.get(settings.active_release)
-            inputs = normalize_entries(body, release, settings.max_variants)
+            entries = parse_entries(body, settings.max_variants)
+            targets = assay_targets(body, release)
+            stored = db.by_key(actor.workspace, idem)
+            legacy_hash = None
+            if stored and stored["request_format"] == 1 and body.budget == 20 and not targets:
+                prior = releases.get(stored["release_id"])
+                old_entries = normalize_entries(body, prior, entries)
+                legacy_hash = sha256(
+                    json_encode((body.genome_build, body.tissue, body.assay, old_entries)).encode()
+                ).hexdigest()
+            inputs = normalize_entries(body, release, entries)
             key = sha256(
-                json_encode((body.genome_build, body.tissue, body.assay, inputs)).encode()
+                json_encode((body.genome_build, body.tissue, body.assay, body.budget, targets, entries)).encode()
             ).hexdigest()
             return db.submit(
                 actor.workspace,
@@ -374,6 +482,9 @@ def create_app(settings=None):
                 body.assay,
                 inputs,
                 quota=settings.demo_job_quota if settings.mode == "demo" else settings.lab_job_quota,
+                budget=body.budget,
+                assay_targets=targets,
+                legacy_hash=legacy_hash,
             )
 
         try:
@@ -399,7 +510,7 @@ def create_app(settings=None):
     def read_results(
         job_id: str,
         request: Request,
-        offset: Annotated[int, Query(ge=0)] = 0,
+        offset: Annotated[int, Query(ge=0, le=4000)] = 0,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
         status: Status | None = None,
     ):
@@ -420,6 +531,55 @@ def create_app(settings=None):
             media_type="text/csv",
             headers={"Content-Disposition": f'attachment; filename="splicegraph-{job_id}.csv"'},
         )
+
+    @app.get("/v1/jobs/{job_id}/allocation")
+    def read_allocation(job_id: str, request: Request):
+        actor = principal(request)
+        job = find_job(actor.workspace, job_id)
+        if job["state"] != "completed":
+            raise HTTPException(409, "job_not_completed")
+        return db.allocation(actor.workspace, job_id, job["budget"])
+
+    if settings.mode == "lab":
+
+        @app.post("/v1/jobs/{job_id}/observations")
+        async def record_observation(job_id: str, request: Request):
+            actor = principal(request)
+            body = await read_batch(request, min(settings.max_body, 8192), ObservationRequest)
+
+            def save():
+                job = find_job(actor.workspace, job_id)
+                release = releases.get(job["release_id"])
+                if body.junction and release.reference_metadata:
+                    if body.junction.end > release.reference_metadata["contigs"][body.junction.chrom]:
+                        raise HTTPException(422, "junction_outside_GRCh38_chromosome")
+                data = body.model_dump(exclude={"ordinal", "id"})
+                return db.record_observation(actor.workspace, job_id, body.ordinal, body.id, data)
+
+            try:
+                recorded, created = await run_in_threadpool(save)
+            except ObservationUnavailable:
+                raise HTTPException(409, "observation_target_unavailable") from None
+            except JobConflict:
+                raise HTTPException(409, "observation_id_conflict") from None
+            return JSONResponse(
+                {"ordinal": body.ordinal, "id": body.id, "recorded_at": iso(recorded)},
+                status_code=201 if created else 200,
+            )
+
+        @app.get("/v1/jobs/{job_id}/observations")
+        def read_observations(
+            job_id: str, request: Request,
+            limit: Annotated[int, Query(ge=1, le=100)] = 30,
+            offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+        ):
+            actor = principal(request)
+            find_job(actor.workspace, job_id)
+            rows = db.observations(actor.workspace, job_id, limit, offset)
+            return {"observations": [
+                {"ordinal": row["ordinal"], "id": row["id"], "recorded_at": iso(row["recorded_at"]),
+                 **json.loads(row["body"])} for row in rows
+            ]}
 
     @app.get("/v1/metrics")
     def metrics(request: Request):

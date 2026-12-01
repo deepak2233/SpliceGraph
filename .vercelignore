@@ -11,3 +11,4 @@ dist
 tests
 reports
 ops
+data/releases/*/reference.2bit

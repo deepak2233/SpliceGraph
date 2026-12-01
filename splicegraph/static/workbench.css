@@ -100,6 +100,11 @@ table tbody tr:hover, table tbody tr.current { background: #f4f8f1; }
 .pager { padding: 12px 18px; display: flex; align-items: center; gap: 7px; }
 .pager span { margin-right: auto; color: var(--muted); font-size: 12px; }
 .progress { padding: 10px 18px; font-size: 13px; color: var(--teal); background: var(--mist); }
+.allocation { margin: 0 0 12px; padding: 10px 18px; font-size: 13px; color: var(--teal); background: var(--mist); }
+.small-actions { flex-wrap: wrap; }
+.assay-design { margin: 12px 0; font-size: 13px; }
+.assay-design summary { cursor: pointer; color: var(--teal); }
+.assay-design label { margin-top: 8px; }
 .detail-card, .history-card { margin-top: 16px; }
 .detail-grid { padding: 19px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 24px; }
 .transcript-pane { padding-right: 20px; border-right: 1px solid var(--line); }

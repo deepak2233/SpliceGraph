@@ -1,0 +1,1251 @@
+{
+  "active_blood_model": "blood_only",
+  "assay_transfer_minus_spliceai_at_budget": 0,
+  "calibration_exploratory": {
+    "assay_transfer_probability": {
+      "bins": [
+        {
+          "count": 27,
+          "lower": 0.0,
+          "mean_score": 0.09694470256585987,
+          "observed": 0.37037037037037035,
+          "upper": 0.2
+        },
+        {
+          "count": 7,
+          "lower": 0.2,
+          "mean_score": 0.30915318988755164,
+          "observed": 0.7142857142857143,
+          "upper": 0.4
+        },
+        {
+          "count": 24,
+          "lower": 0.4,
+          "mean_score": 0.5354288472472979,
+          "observed": 0.6666666666666666,
+          "upper": 0.6
+        },
+        {
+          "count": 25,
+          "lower": 0.6,
+          "mean_score": 0.6928279325790784,
+          "observed": 0.96,
+          "upper": 0.8
+        },
+        {
+          "count": 8,
+          "lower": 0.8,
+          "mean_score": 0.8518285056671415,
+          "observed": 1,
+          "upper": 1.0
+        }
+      ],
+      "brier": 0.2160059274866279,
+      "count": 91,
+      "estimated_slope": 0.7682512504134472
+    },
+    "blood_only_probability": {
+      "bins": [
+        {
+          "count": 27,
+          "lower": 0.0,
+          "mean_score": 0.09521679076655631,
+          "observed": 0.37037037037037035,
+          "upper": 0.2
+        },
+        {
+          "count": 7,
+          "lower": 0.2,
+          "mean_score": 0.31181529378054385,
+          "observed": 0.7142857142857143,
+          "upper": 0.4
+        },
+        {
+          "count": 24,
+          "lower": 0.4,
+          "mean_score": 0.5406506106442546,
+          "observed": 0.6666666666666666,
+          "upper": 0.6
+        },
+        {
+          "count": 26,
+          "lower": 0.6,
+          "mean_score": 0.696363572583036,
+          "observed": 0.9615384615384616,
+          "upper": 0.8
+        },
+        {
+          "count": 7,
+          "lower": 0.8,
+          "mean_score": 0.8423687830349065,
+          "observed": 1,
+          "upper": 1.0
+        }
+      ],
+      "brier": 0.21653931627080397,
+      "count": 91,
+      "estimated_slope": 0.7497851594699629
+    },
+    "prevalence_probability": {
+      "bins": [
+        {
+          "count": 91,
+          "lower": 0.2,
+          "mean_score": 0.3013698630136986,
+          "observed": 0.6923076923076923,
+          "upper": 0.4
+        }
+      ],
+      "brier": 0.3658501378523897,
+      "count": 91,
+      "estimated_slope": null
+    },
+    "published_spliceai_probability": {
+      "bins": [
+        {
+          "count": 30,
+          "lower": 0.0,
+          "mean_score": 0.07590183111849505,
+          "observed": 0.23333333333333334,
+          "upper": 0.2
+        },
+        {
+          "count": 4,
+          "lower": 0.2,
+          "mean_score": 0.27242609247236205,
+          "observed": 1,
+          "upper": 0.4
+        },
+        {
+          "count": 5,
+          "lower": 0.4,
+          "mean_score": 0.495467128558922,
+          "observed": 0.8,
+          "upper": 0.6
+        },
+        {
+          "count": 5,
+          "lower": 0.6,
+          "mean_score": 0.7188158732020087,
+          "observed": 0.8,
+          "upper": 0.8
+        },
+        {
+          "count": 47,
+          "lower": 0.8,
+          "mean_score": 0.9470427866846026,
+          "observed": 0.9361702127659575,
+          "upper": 1.0
+        }
+      ],
+      "brier": 0.1381148431488271,
+      "count": 91,
+      "estimated_slope": 0.7729513748106936
+    }
+  },
+  "canson_paired_audit": {
+    "direction": {
+      "patient_only": 5,
+      "reporter_only": 1,
+      "same_direction": 100
+    },
+    "mapped_pairs": 106,
+    "published_comparison": {
+      "Complete concordance": 37,
+      "High concordance (most abundant transcript)": 37,
+      "Low concordance (minor transcript)": 7,
+      "No concordance": 3
+    },
+    "reporter_aberration_threshold": 0.2
+  },
+  "design": "retrospective referred adult blood RNA with confirmed target assay and validated mapped human SNVs",
+  "development": {
+    "blood_independent_groups": 49,
+    "blood_ledger": {
+      "candidate_alleles": 221,
+      "duplicate_interpretable_assays": 0,
+      "genes": 49,
+      "inconclusive": 2,
+      "positives": 66,
+      "used": 219
+    },
+    "blood_removed_overlapping_alleles": 6,
+    "reporter_training_count": 26603,
+    "reporter_training_positives": 1000
+  },
+  "external_blood_cohort": {
+    "candidate_alleles": 92,
+    "duplicate_interpretable_assays": 0,
+    "genes": 57,
+    "inconclusive": 1,
+    "positives": 63,
+    "used": 91
+  },
+  "gene_cluster_bootstrap_95_interval": [
+    -3.0,
+    0.0
+  ],
+  "intake": {
+    "Canson": {
+      "mapped_pairs": 106,
+      "missing_matching_SNV_reporter": 8,
+      "usable_rows": 212
+    },
+    "Drost": {
+      "assay_rows": 216,
+      "exact_exon_skip_junctions_mapped": 2,
+      "mapped_adult_blood_SNV_assays": 92,
+      "non_SNV_or_unknown_HGVS": 24,
+      "tissue_amniocytes": 3,
+      "tissue_blood": 103,
+      "tissue_cord_blood": 1,
+      "tissue_fibroblasts": 71,
+      "tissue_hek293t": 38,
+      "usable_rows": 192
+    },
+    "MFASS": {
+      "author_eligible": 27733,
+      "author_positive": 1050,
+      "controls_or_reference": 3697,
+      "mutant_rows": 28972,
+      "no_author_label": 1239,
+      "no_transcript": 4,
+      "processed_rows": 32669,
+      "reference_mismatch": 1,
+      "usable_rows": 27728
+    },
+    "SpliceMap": {
+      "blood": 339,
+      "fibroblasts": 439
+    },
+    "VexSeq": {
+      "processed_rows": 2055,
+      "unsupported_allele": 95,
+      "usable_rows": 3920
+    },
+    "Wai": {
+      "gene_annotation_mismatch": 15,
+      "non_SNV_or_unmapped": 13,
+      "published_rows": 257,
+      "reference_mismatch": 2,
+      "usable_rows": 227
+    }
+  },
+  "limitations": [
+    "External population was referred for research follow-up.",
+    "Pangolin uses the paper's published scores and is an exploratory comparison.",
+    "Gene bootstrap is retrospective and does not measure between-site variation.",
+    "Coverage-aware assay routing requires a separate matched bulk RNA cohort.",
+    "Calibration is evaluated offline. Serving probabilities is disabled."
+  ],
+  "metrics_full_denominator": {
+    "Pangolin_exploratory": {
+      "average_precision_on_scored": 0.9643387401238306,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "SpliceAI": {
+      "average_precision_on_scored": 0.9640339938731967,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "assay_transfer": {
+      "average_precision_on_scored": 0.9101563961256718,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "blood_only": {
+      "average_precision_on_scored": 0.910421010722303,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "distance": {
+      "average_precision_on_scored": 0.8690445590002447,
+      "confirmed_in_slots": 18,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 45,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.9
+    },
+    "pooled": {
+      "average_precision_on_scored": 0.8949143502373198,
+      "confirmed_in_slots": 19,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 44,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.95
+    }
+  },
+  "model_sha256": "26bd5e6dca9e53d158cf8db6897541316a143f28cbe145be6c5369e6381a3d31",
+  "pairwise_comparisons": {
+    "Pangolin_exploratory": {
+      "Pangolin_exploratory": {
+        "average_precision_on_scored": 0.9643387401238306,
+        "confirmed_in_slots": 20,
+        "eligible": 91,
+        "empty_slots": 0,
+        "filled_slots": 20,
+        "missed_positives": 43,
+        "positive_fraction": 0.6923076923076923,
+        "positives": 63,
+        "scored": 91,
+        "slot_budget": 20,
+        "unscored": 0,
+        "yield_per_slot": 1.0
+      },
+      "assay_transfer": {
+        "average_precision_on_scored": 0.9101563961256718,
+        "confirmed_in_slots": 20,
+        "eligible": 91,
+        "empty_slots": 0,
+        "filled_slots": 20,
+        "missed_positives": 43,
+        "positive_fraction": 0.6923076923076923,
+        "positives": 63,
+        "scored": 91,
+        "slot_budget": 20,
+        "unscored": 0,
+        "yield_per_slot": 1.0
+      }
+    },
+    "SpliceAI": {
+      "SpliceAI": {
+        "average_precision_on_scored": 0.9640339938731967,
+        "confirmed_in_slots": 20,
+        "eligible": 91,
+        "empty_slots": 0,
+        "filled_slots": 20,
+        "missed_positives": 43,
+        "positive_fraction": 0.6923076923076923,
+        "positives": 63,
+        "scored": 91,
+        "slot_budget": 20,
+        "unscored": 0,
+        "yield_per_slot": 1.0
+      },
+      "assay_transfer": {
+        "average_precision_on_scored": 0.9101563961256718,
+        "confirmed_in_slots": 20,
+        "eligible": 91,
+        "empty_slots": 0,
+        "filled_slots": 20,
+        "missed_positives": 43,
+        "positive_fraction": 0.6923076923076923,
+        "positives": 63,
+        "scored": 91,
+        "slot_budget": 20,
+        "unscored": 0,
+        "yield_per_slot": 1.0
+      }
+    }
+  },
+  "primary_prespecified_comparator": "SpliceAI",
+  "sequence_challenge": {
+    "all_reporter": {
+      "full": {
+        "Pangolin": {
+          "average_precision_on_scored": 0.63464290084019,
+          "confirmed_in_slots": 20,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 657,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 1.0
+        },
+        "SpliceAI": {
+          "average_precision_on_scored": 0.5788163585965787,
+          "confirmed_in_slots": 20,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 657,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 1.0
+        },
+        "distance": {
+          "average_precision_on_scored": 0.46012983259506096,
+          "confirmed_in_slots": 16,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 661,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 0.8
+        },
+        "sequence": {
+          "average_precision_on_scored": 0.48603407190470016,
+          "confirmed_in_slots": 20,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 657,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 1.0
+        }
+      },
+      "matched": {
+        "Pangolin": {
+          "average_precision_on_scored": 0.63464290084019,
+          "confirmed_in_slots": 20,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 657,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 1.0
+        },
+        "SpliceAI": {
+          "average_precision_on_scored": 0.5788163585965787,
+          "confirmed_in_slots": 20,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 657,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 1.0
+        },
+        "distance": {
+          "average_precision_on_scored": 0.46012983259506096,
+          "confirmed_in_slots": 16,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 661,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 0.8
+        },
+        "sequence": {
+          "average_precision_on_scored": 0.48603407190470016,
+          "confirmed_in_slots": 20,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 657,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 1.0
+        }
+      },
+      "matched_budget_50": {
+        "Pangolin": {
+          "average_precision_on_scored": 0.63464290084019,
+          "confirmed_in_slots": 50,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 50,
+          "missed_positives": 627,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 50,
+          "unscored": 0,
+          "yield_per_slot": 1.0
+        },
+        "SpliceAI": {
+          "average_precision_on_scored": 0.5788163585965787,
+          "confirmed_in_slots": 50,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 50,
+          "missed_positives": 627,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 50,
+          "unscored": 0,
+          "yield_per_slot": 1.0
+        },
+        "distance": {
+          "average_precision_on_scored": 0.46012983259506096,
+          "confirmed_in_slots": 40,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 50,
+          "missed_positives": 637,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 50,
+          "unscored": 0,
+          "yield_per_slot": 0.8
+        },
+        "sequence": {
+          "average_precision_on_scored": 0.48603407190470016,
+          "confirmed_in_slots": 46,
+          "eligible": 2230,
+          "empty_slots": 0,
+          "filled_slots": 50,
+          "missed_positives": 631,
+          "positive_fraction": 0.30358744394618836,
+          "positives": 677,
+          "scored": 2230,
+          "slot_budget": 50,
+          "unscored": 0,
+          "yield_per_slot": 0.92
+        }
+      }
+    },
+    "drost_exact_exon_skip_audit": {
+      "eligible": 2,
+      "endpoint": "allele-level paired boundaries and strand for mapped complete exon skips",
+      "top1": 2,
+      "top3": 2,
+      "with_candidate": 2
+    },
+    "drost_sequence_exploratory": {
+      "average_precision_on_scored": 0.7507118226388965,
+      "confirmed_in_slots": 16,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 47,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.8
+    },
+    "event_candidate_coverage": {
+      "cryptic_acceptor": 63,
+      "cryptic_donor": 9,
+      "exon_skipping": 79,
+      "with_candidate": 151
+    },
+    "event_labels": "This challenge does not report comparable exact endpoints for every measured allele",
+    "ledger": {
+      "ambiguous_allele_labels": 0,
+      "clinical_essential_site_without_confirmed_assay": 82,
+      "input_rows": 3912,
+      "no_direct_RNA_measurement": 943,
+      "usable": 2887
+    },
+    "limitations": [
+      "Different reporter assays use source-defined splicing disruption thresholds",
+      "The external study is retrospective and the probability heads are uncalibrated",
+      "The coordinate audit covers only simple complete exon skipping where RNA HGVS maps"
+    ],
+    "primary_noncanonical_exonic_reporter": {
+      "full": {
+        "Pangolin": {
+          "average_precision_on_scored": 0.6060874965006743,
+          "confirmed_in_slots": 20,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 399,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 1.0
+        },
+        "SpliceAI": {
+          "average_precision_on_scored": 0.5935849145601563,
+          "confirmed_in_slots": 19,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 400,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 0.95
+        },
+        "distance": {
+          "average_precision_on_scored": 0.4382991651913563,
+          "confirmed_in_slots": 16,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 403,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 0.8
+        },
+        "sequence": {
+          "average_precision_on_scored": 0.48110870326515887,
+          "confirmed_in_slots": 15,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 404,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 0.75
+        }
+      },
+      "matched": {
+        "Pangolin": {
+          "average_precision_on_scored": 0.6060874965006743,
+          "confirmed_in_slots": 20,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 399,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 1.0
+        },
+        "SpliceAI": {
+          "average_precision_on_scored": 0.5935849145601563,
+          "confirmed_in_slots": 19,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 400,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 0.95
+        },
+        "distance": {
+          "average_precision_on_scored": 0.4382991651913563,
+          "confirmed_in_slots": 16,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 403,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 0.8
+        },
+        "sequence": {
+          "average_precision_on_scored": 0.48110870326515887,
+          "confirmed_in_slots": 15,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 20,
+          "missed_positives": 404,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 20,
+          "unscored": 0,
+          "yield_per_slot": 0.75
+        }
+      },
+      "matched_budget_50": {
+        "Pangolin": {
+          "average_precision_on_scored": 0.6060874965006743,
+          "confirmed_in_slots": 40,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 50,
+          "missed_positives": 379,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 50,
+          "unscored": 0,
+          "yield_per_slot": 0.8
+        },
+        "SpliceAI": {
+          "average_precision_on_scored": 0.5935849145601563,
+          "confirmed_in_slots": 44,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 50,
+          "missed_positives": 375,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 50,
+          "unscored": 0,
+          "yield_per_slot": 0.88
+        },
+        "distance": {
+          "average_precision_on_scored": 0.4382991651913563,
+          "confirmed_in_slots": 33,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 50,
+          "missed_positives": 386,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 50,
+          "unscored": 0,
+          "yield_per_slot": 0.66
+        },
+        "sequence": {
+          "average_precision_on_scored": 0.48110870326515887,
+          "confirmed_in_slots": 32,
+          "eligible": 1037,
+          "empty_slots": 0,
+          "filled_slots": 50,
+          "missed_positives": 387,
+          "positive_fraction": 0.40405014464802314,
+          "positives": 419,
+          "scored": 1037,
+          "slot_budget": 50,
+          "unscored": 0,
+          "yield_per_slot": 0.64
+        }
+      }
+    },
+    "separate_endpoints": {
+      "clinical_mixed": {
+        "full": {
+          "Pangolin": {
+            "average_precision_on_scored": 0.9299837995788942,
+            "confirmed_in_slots": 20,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 58,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 1.0
+          },
+          "SpliceAI": {
+            "average_precision_on_scored": 0.9260495911775646,
+            "confirmed_in_slots": 20,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 58,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 1.0
+          },
+          "distance": {
+            "average_precision_on_scored": 0.829921383884589,
+            "confirmed_in_slots": 18,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 60,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.9
+          },
+          "sequence": {
+            "average_precision_on_scored": 0.8164270732029789,
+            "confirmed_in_slots": 18,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 60,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.9
+          }
+        },
+        "matched": {
+          "Pangolin": {
+            "average_precision_on_scored": 0.9299837995788942,
+            "confirmed_in_slots": 20,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 58,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 1.0
+          },
+          "SpliceAI": {
+            "average_precision_on_scored": 0.9260495911775646,
+            "confirmed_in_slots": 20,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 58,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 1.0
+          },
+          "distance": {
+            "average_precision_on_scored": 0.829921383884589,
+            "confirmed_in_slots": 18,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 60,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.9
+          },
+          "sequence": {
+            "average_precision_on_scored": 0.8164270732029789,
+            "confirmed_in_slots": 18,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 60,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.9
+          }
+        },
+        "matched_budget_50": {
+          "Pangolin": {
+            "average_precision_on_scored": 0.9299837995788942,
+            "confirmed_in_slots": 50,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 50,
+            "missed_positives": 28,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 50,
+            "unscored": 0,
+            "yield_per_slot": 1.0
+          },
+          "SpliceAI": {
+            "average_precision_on_scored": 0.9260495911775646,
+            "confirmed_in_slots": 49,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 50,
+            "missed_positives": 29,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 50,
+            "unscored": 0,
+            "yield_per_slot": 0.98
+          },
+          "distance": {
+            "average_precision_on_scored": 0.829921383884589,
+            "confirmed_in_slots": 45,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 50,
+            "missed_positives": 33,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 50,
+            "unscored": 0,
+            "yield_per_slot": 0.9
+          },
+          "sequence": {
+            "average_precision_on_scored": 0.8164270732029789,
+            "confirmed_in_slots": 45,
+            "eligible": 214,
+            "empty_slots": 0,
+            "filled_slots": 50,
+            "missed_positives": 33,
+            "positive_fraction": 0.3644859813084112,
+            "positives": 78,
+            "scored": 214,
+            "slot_budget": 50,
+            "unscored": 0,
+            "yield_per_slot": 0.9
+          }
+        }
+      },
+      "sge_rna": {
+        "full": {
+          "Pangolin": {
+            "average_precision_on_scored": 0.7718557934415723,
+            "confirmed_in_slots": 10,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 1,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.5
+          },
+          "SpliceAI": {
+            "average_precision_on_scored": 0.7439981905548622,
+            "confirmed_in_slots": 10,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 1,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.5
+          },
+          "distance": {
+            "average_precision_on_scored": 0.10073150254509136,
+            "confirmed_in_slots": 4,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 7,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.2
+          },
+          "sequence": {
+            "average_precision_on_scored": 0.0885484340269851,
+            "confirmed_in_slots": 2,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 9,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.1
+          }
+        },
+        "matched": {
+          "Pangolin": {
+            "average_precision_on_scored": 0.7718557934415723,
+            "confirmed_in_slots": 10,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 1,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.5
+          },
+          "SpliceAI": {
+            "average_precision_on_scored": 0.7439981905548622,
+            "confirmed_in_slots": 10,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 1,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.5
+          },
+          "distance": {
+            "average_precision_on_scored": 0.10073150254509136,
+            "confirmed_in_slots": 4,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 7,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.2
+          },
+          "sequence": {
+            "average_precision_on_scored": 0.0885484340269851,
+            "confirmed_in_slots": 2,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 20,
+            "missed_positives": 9,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 20,
+            "unscored": 0,
+            "yield_per_slot": 0.1
+          }
+        },
+        "matched_budget_50": {
+          "Pangolin": {
+            "average_precision_on_scored": 0.7718557934415723,
+            "confirmed_in_slots": 10,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 50,
+            "missed_positives": 1,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 50,
+            "unscored": 0,
+            "yield_per_slot": 0.2
+          },
+          "SpliceAI": {
+            "average_precision_on_scored": 0.7439981905548622,
+            "confirmed_in_slots": 10,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 50,
+            "missed_positives": 1,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 50,
+            "unscored": 0,
+            "yield_per_slot": 0.2
+          },
+          "distance": {
+            "average_precision_on_scored": 0.10073150254509136,
+            "confirmed_in_slots": 5,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 50,
+            "missed_positives": 6,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 50,
+            "unscored": 0,
+            "yield_per_slot": 0.1
+          },
+          "sequence": {
+            "average_precision_on_scored": 0.0885484340269851,
+            "confirmed_in_slots": 2,
+            "eligible": 443,
+            "empty_slots": 0,
+            "filled_slots": 50,
+            "missed_positives": 9,
+            "positive_fraction": 0.024830699774266364,
+            "positives": 11,
+            "scored": 443,
+            "slot_budget": 50,
+            "unscored": 0,
+            "yield_per_slot": 0.04
+          }
+        }
+      }
+    },
+    "source": "https://doi.org/10.1186/s13059-023-03144-z",
+    "vexseq_sequence_transfer": {
+      "hepg2": {
+        "eligible": 1960,
+        "scored": 1960,
+        "spearman": 0.09389743295713873
+      },
+      "k562": {
+        "eligible": 1960,
+        "scored": 1960,
+        "spearman": 0.07788829291538359
+      }
+    },
+    "workbook": "e376bbc302d1b4af4e1bdac384af1132827466be91c9c6969d7500040e8fcf9b"
+  },
+  "spliceai_common_denominator": {
+    "SpliceAI": {
+      "average_precision_on_scored": 0.9640339938731967,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "assay_transfer": {
+      "average_precision_on_scored": 0.9101563961256718,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "distance": {
+      "average_precision_on_scored": 0.8690445590002447,
+      "confirmed_in_slots": 18,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 45,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.9
+    }
+  },
+  "unseen_gene_full_denominator": {
+    "SpliceAI": {
+      "average_precision_on_scored": 0.9612430525311568,
+      "confirmed_in_slots": 20,
+      "eligible": 59,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 19,
+      "positive_fraction": 0.6610169491525424,
+      "positives": 39,
+      "scored": 59,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "assay_transfer": {
+      "average_precision_on_scored": 0.9105578375229924,
+      "confirmed_in_slots": 19,
+      "eligible": 59,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 20,
+      "positive_fraction": 0.6610169491525424,
+      "positives": 39,
+      "scored": 59,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.95
+    },
+    "distance": {
+      "average_precision_on_scored": 0.8862969051631925,
+      "confirmed_in_slots": 19,
+      "eligible": 59,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 20,
+      "positive_fraction": 0.6610169491525424,
+      "positives": 39,
+      "scored": 59,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.95
+    }
+  },
+  "vexseq_reporter_transfer": {
+    "hepg2": {
+      "spearman": 0.061697756275490324,
+      "usable": 1960
+    },
+    "k562": {
+      "spearman": 0.030077520202926786,
+      "usable": 1960
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Operations
 
-The API and worker share a PostgreSQL queue and a read-only directory of immutable releases. The research profile scores public, observed human SNVs. A managed deployment should use a private PostgreSQL service, TLS termination and stable clocks across its workers.
+The API and worker share a PostgreSQL queue and a read-only directory of immutable releases. A managed research deployment uses an appropriate signed GRCh38 release, a private PostgreSQL service, TLS termination and stable clocks across its workers.
 
 ## Release operations
 
@@ -9,6 +9,10 @@ The API and worker share a PostgreSQL queue and a read-only directory of immutab
 3. Run the new release against a fixed reference batch. Compare reason counts, rows, annotation release and evidence IDs. The signed benchmark supplies expected retrospective metrics.
 4. Expose the release by changing `SPLICEGRAPH_ACTIVE_RELEASE` and restarting the API. Workers resolve each job by its pinned release ID. Retain the preceding directory while those jobs remain in the queue.
 5. To roll back, restore the preceding active release ID and restart the API. Batch results already stored keep their original release ID.
+
+`splicegraph migrate` upgrades the job schema in a transaction. Take the database backup before deploying new code. Retain prior release directories for queued jobs and idempotent replays.
+
+Lab outcome writes use a workspace job ID, variant ordinal and distinct observation ID per replicate. The API validates the outcome and control status. Declared retention applies to jobs and their linked observations.
 
 `ops/splicegraph_dag.py` defines the Airflow 3 on-demand staging workflow with a shared working directory. It performs the first step. Signing and promotion require access to the release key and use the separate commands above. `ops/track_release.py` logs the verified model and aggregate results to an MLflow tracking instance. Set `MLFLOW_TRACKING_URI` in that environment. These adapters require their respective platform runtimes.
 

@@ -11,3 +11,5 @@ work/
 var/
 private/
 .coverage
+data/releases/*/catalog.sqlite3
+data/releases/*/reference.2bit

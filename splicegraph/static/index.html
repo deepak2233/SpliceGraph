@@ -24,7 +24,7 @@
     <div class="intro">
       <div>
         <h1>RNA follow-up workbench</h1>
-        <p>Review published human variants, their transcript context, and the evidence behind each follow-up decision.</p>
+        <p>Prioritise human variants for RNA follow-up. Inspect the predicted event, assay support, and published evidence.</p>
       </div>
       <div class="release-meta"><span id="release-id">Loading data release</span><span id="release-count"></span></div>
     </div>
@@ -38,6 +38,7 @@
             <small id="input-help">One allele per line. Use the coordinates of a published human variant.</small>
             <div class="small-actions">
               <button type="button" id="samples" class="link-button">Load public examples</button>
+              <button type="button" id="reference-samples" class="link-button" hidden>Load examples outside the catalogue</button>
               <label for="file" class="link-button file-label">Open VCF</label>
               <input class="visually-hidden" id="file" type="file" accept=".vcf,.txt">
             </div>
@@ -45,8 +46,16 @@
               <div><label for="build">Genome build</label><select id="build"><option>GRCh38</option><option>GRCh37</option></select></div>
               <div><label for="tissue">Specimen</label><select id="tissue"><option value="blood">Blood</option><option value="fibroblasts">Fibroblasts</option><option value="k562">K562</option><option value="hepg2">HepG2</option><option value="hek293t">HEK293T</option><option value="reporter_cells">Reporter cells</option></select></div>
             </div>
-            <label for="assay">Assay</label>
-            <select id="assay"><option value="targeted_rna">Targeted RNA</option><option value="bulk_rnaseq">Bulk RNA sequencing</option><option value="reporter">Reporter assay</option></select>
+            <div class="form-fields">
+              <div><label for="assay">Assay</label><select id="assay"><option value="targeted_rna">Targeted RNA</option><option value="bulk_rnaseq">Bulk RNA sequencing</option><option value="reporter">Reporter assay</option></select></div>
+              <div><label for="budget">Lab slots</label><input id="budget" type="number" inputmode="numeric" value="20" min="1" max="4000" required></div>
+            </div>
+            <details id="target-design" class="assay-design">
+              <summary>Declared assay targets</summary>
+              <label for="targets">Target intervals in GRCh38</label>
+              <textarea id="targets" rows="2" maxlength="10000" placeholder="CHROM:START-END" aria-describedby="target-help"></textarea>
+              <small id="target-help">One interval per line. Include both sides of the RNA event the assay can interrogate.</small>
+            </details>
             <div id="lab-key" hidden><label for="key">Workspace API key</label><input type="password" id="key" autocomplete="off"></div>
             <button class="primary" id="submit" type="submit" disabled>Run analysis <span aria-hidden="true">→</span></button>
             <div class="form-message" id="form-message" role="status" aria-live="polite"></div>
@@ -68,6 +77,7 @@
           <button class="subtle" id="download" hidden>Export CSV</button>
         </div>
         <div id="progress" class="progress" hidden role="status"></div>
+        <p id="allocation" class="allocation" hidden aria-live="polite"></p>
         <div id="empty" class="empty">
           <div class="empty-mark" aria-hidden="true"><b></b><b></b><b></b></div>
           <h3>Start with published examples</h3>
@@ -76,7 +86,7 @@
         </div>
         <div id="result-list" hidden>
           <div class="result-tools"><label for="filter">Show</label><select id="filter"><option value="">All results</option><option value="ranked">Ranked</option><option value="direct_review">Direct review</option><option value="manual_review">Manual review</option><option value="rejected">Rejected</option></select></div>
-          <div class="scroll-table"><table><thead><tr><th scope="col">Rank</th><th scope="col">Variant</th><th scope="col">Gene</th><th scope="col">Decision</th><th scope="col">Evidence</th></tr></thead><tbody id="rows"></tbody></table></div>
+          <div class="scroll-table"><table><thead><tr><th scope="col">Rank</th><th scope="col">Slot</th><th scope="col">Variant</th><th scope="col">Gene</th><th scope="col">Decision</th><th scope="col">Evidence</th></tr></thead><tbody id="rows"></tbody></table></div>
           <div class="pager"><span id="page-label"></span><button class="subtle" id="previous">Previous</button><button class="subtle" id="next">Next</button></div>
         </div>
       </section>
@@ -90,8 +100,11 @@
           <select id="transcripts"></select>
           <canvas id="junction-visual" height="140" role="img" aria-label="Schematic showing the nearby annotated exon junction"></canvas>
           <p class="quiet" id="junction-note"></p>
+          <h3>Candidate RNA events</h3>
+          <div id="event-candidates"></div>
           <h3>Specimen support</h3><p id="coverage" class="quiet"></p>
           <h3>Ranking</h3><p id="ranking" class="quiet"></p>
+          <p id="sequence-score" class="quiet" hidden></p>
         </div>
         <div><h3>Published observations</h3><p id="disagreement" class="disagreement" hidden>Published observations disagree across assay contexts.</p><div id="evidence"></div></div>
       </div>
@@ -102,7 +115,7 @@
     </section>
   </main>
   <main class="page" id="benchmark" hidden>
-    <div class="intro"><div><h1>External benchmark</h1><p>Drost adult blood RNA follow-up on a frozen SpliceGraph release.</p></div></div>
+    <div class="intro"><div><h1>External benchmark</h1><p>Adult blood RNA follow-up and a separate reporter assay challenge.</p></div></div>
     <div id="benchmark-content" class="benchmark-grid" aria-live="polite"><p class="quiet">Loading benchmark results.</p></div>
   </main>
   <footer class="page footer">Research use · Observed human variants · <a href="/openapi.json">API schema</a></footer>

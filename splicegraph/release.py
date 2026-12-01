@@ -10,6 +10,7 @@ import re
 import shutil
 import sqlite3
 from collections import defaultdict
+from contextlib import nullcontext
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
@@ -20,12 +21,14 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from .external import parse_coverage, parse_scores
-from .genome import FEATURES, Allele
+from .genome import CHROMS, FEATURES, Allele
+from .reference import GenomeReference, check_reference_inputs, install_reference
 from .sources import digest
 
 RELEASE_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{1,63}")
 SERVING_STUDIES = ("Wai", "Drost", "VexSeq", "Canson")
 RELEASE_FILES = {"catalog.sqlite3", "model.json", "benchmark.json"}
+MAX_CATALOG_BYTES = 128 * 1024 * 1024
 
 
 def json_encode(value):
@@ -75,14 +78,22 @@ def model_integrity(model):
             math.isfinite(x) for x in [spec["intercept"], *spec["weights"]]
         ):
             raise ValueError(f"Invalid frozen coefficients for {name}")
+    if "sequence" in model:
+        from .events import validate_motif_model
+        from .sequence import validate_sequence_model
+
+        validate_sequence_model(model["sequence"])
+        validate_motif_model(model["sequence"]["motifs"])
 
 
-def build_catalog(path, study_rows, scores_file, coverage_file, reference):
+def build_catalog(path, study_rows, scores_file, coverage_file, reference, *,
+                  ref=None, scope="panel", examples=()):
     grouped = defaultdict(list)
     for row in study_rows:
         grouped[row["allele"]].append(row)
 
     with sqlite3.connect(path) as conn:
+        conn.row_factory = sqlite3.Row
         conn.executescript("""
             CREATE TABLE allele(id TEXT PRIMARY KEY, gene TEXT NOT NULL, annotations TEXT NOT NULL);
             CREATE INDEX allele_gene ON allele(gene, id);
@@ -91,7 +102,7 @@ def build_catalog(path, study_rows, scores_file, coverage_file, reference):
                 allele TEXT NOT NULL REFERENCES allele(id), source TEXT NOT NULL,
                 source_row TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(allele,source,source_row));
             CREATE TABLE predictor(
-                allele TEXT NOT NULL REFERENCES allele(id), provider TEXT NOT NULL, version TEXT NOT NULL,
+                allele TEXT NOT NULL, provider TEXT NOT NULL, version TEXT NOT NULL,
                 tissue TEXT NOT NULL, assay TEXT NOT NULL, body TEXT NOT NULL,
                 PRIMARY KEY(allele,provider,version,tissue,assay));
             CREATE TABLE coverage(
@@ -137,7 +148,19 @@ def build_catalog(path, study_rows, scores_file, coverage_file, reference):
         for old, targets in sorted(aliases.items()):
             if len(targets) == 1:
                 conn.execute("INSERT INTO alias VALUES (?,?)", (old, next(iter(targets))))
-        for provider, version, key, payload in parse_scores(scores_file, set(grouped)):
+        metadata = install_reference(conn, ref, study_rows, scope, examples) if ref is not None else None
+        genome = GenomeReference(conn, metadata, ref.chain, None) if metadata else None
+
+        def eligible(a):
+            if a.key in grouped:
+                return True
+            if genome is None:
+                return False
+            if scope == "genome":
+                return ref.base(a) == a.ref and bool(genome.at(a))
+            return genome.read(a.chrom, a.pos, a.pos) == a.ref and bool(genome.at(a))
+
+        for provider, version, key, payload in parse_scores(scores_file, eligible):
             conn.execute(
                 "INSERT INTO predictor VALUES (?,?,?,?,?,?)",
                 (key, provider, version, payload["tissue"], payload["assay"], json_encode(payload)),
@@ -149,11 +172,12 @@ def build_catalog(path, study_rows, scores_file, coverage_file, reference):
                 "INSERT INTO tissue_reference VALUES (?,?,?,?,?,?)",
                 (*(row[key] for key in ("chrom", "left", "right", "strand", "tissue")), json_encode(row)),
             )
-    return len(grouped)
+    return len(grouped), metadata
 
 
 def make_release(
-    prepared, model_path, report, destination, release_id, key, external_scores=None, coverage=None
+    prepared, model_path, report, destination, release_id, key, external_scores=None, coverage=None,
+    *, reference_inputs=None, scope="panel"
 ):
     from .ingest import open_study
 
@@ -180,18 +204,50 @@ def make_release(
         staged = Path(work) / release_id
         staged.mkdir()
         rows = [row for s in SERVING_STUDIES for row in open_study(prepared, s)]
-        variants = build_catalog(staged / "catalog.sqlite3", rows, external_scores, coverage, reference)
+        files = set(RELEASE_FILES)
+        ref, examples = None, []
+        if model.get("sequence"):
+            from .ingest import References
+            from .sequence_research import REFERENCE_FILES, SMITH_FILE, SMITH_URL, smith_rows
+
+            if reference_inputs is None or scope not in ("panel", "genome"):
+                raise ValueError("A sequence release requires locked input files and a reference scope")
+            reference_inputs = Path(reference_inputs)
+            check_reference_inputs(reference_inputs, source_data["sources"], (*REFERENCE_FILES, SMITH_FILE))
+            ref = References(reference_inputs, all_basic=True, load_crosswalk=False)
+        try:
+            if ref is not None:
+                heldout, _ = smith_rows(reference_inputs / SMITH_FILE, ref)
+                stored = {row["allele"] for row in rows}
+                for row in heldout:
+                    if row["gene"] == "MLH1" and row["allele"] not in stored and len(examples) < 4:
+                        examples.append({"gene": row["gene"], "variant": row["allele"],
+                                         "source": SMITH_URL, "source_row": row["source_row"],
+                                         "grch37_variant": row["original"]})
+            variants, ref_metadata = build_catalog(
+                staged / "catalog.sqlite3", rows, external_scores, coverage, reference,
+                ref=ref, scope=scope, examples=examples,
+            )
+        finally:
+            if ref is not None:
+                ref.sequence.close()
+        if ref_metadata is not None:
+            files.add("lift.chain.gz")
+            shutil.copyfile(reference_inputs / "lift.chain.gz", staged / "lift.chain.gz")
+            if scope == "genome":
+                files.add("reference.2bit")
+                shutil.copyfile(reference_inputs / "hg38.2bit", staged / "reference.2bit")
         shutil.copyfile(model_path, staged / "model.json")
         shutil.copyfile(report, staged / "benchmark.json")
         manifest = {
-            "version": 1,
+            "version": 2 if ref_metadata is not None else 1,
             "release_id": release_id,
             "reference": "GRCh38",
             "annotation": "GENCODE 50 and MANE 1.4",
             "observed_catalog_alleles": variants,
             "cohorts": list(SERVING_STUDIES),
             "policy": model["policy"],
-            "files": {p: digest(staged / p) for p in sorted(RELEASE_FILES)},
+            "files": {p: digest(staged / p) for p in sorted(files)},
             "inputs": {
                 k: {"sha256": e["sha256"], "terms": e["terms"], "urls": e["urls"]}
                 for k, e in source_data["sources"].items()
@@ -200,6 +256,9 @@ def make_release(
             "coverage_sha256": digest(Path(coverage)) if coverage else None,
             "tissue_reference_junctions": len(reference),
         }
+        if ref_metadata is not None:
+            manifest["genome_reference"] = ref_metadata
+            manifest["catalogue_bytes"] = (staged / "catalog.sqlite3").stat().st_size
         data = json_encode(manifest).encode()
         (staged / "release.json").write_bytes(data)
         (staged / "release.sig").write_bytes(base64.b64encode(signing_key.sign(data)) + b"\n")
@@ -217,10 +276,28 @@ class Release:
         except InvalidSignature as error:
             raise ValueError("Release signature could not be verified") from error
         self.manifest = json.loads(body)
+        self.reference_metadata = self.manifest.get("genome_reference")
+        self.chain = None
+        self.sequence_path = None
+        version = self.manifest["version"]
+        keys = set(RELEASE_FILES)
+        if version == 2:
+            genome = self.reference_metadata or {}
+            contigs = genome.get("contigs", {})
+            if (
+                (scope := genome.get("scope")) not in ("panel", "genome") or set(contigs) != CHROMS
+                or not all(type(n) is int and 0 < n <= 300_000_000 for n in contigs.values())
+                or type(self.manifest.get("catalogue_bytes")) is not int
+            ):
+                raise ValueError("Invalid reference index manifest")
+            keys.add("lift.chain.gz")
+            if scope == "genome":
+                keys.add("reference.2bit")
+                self.sequence_path = path / "reference.2bit"
         if (
-            self.manifest["version"] != 1
+            version not in (1, 2)
             or self.manifest["release_id"] != release_id
-            or set(self.manifest["files"]) != RELEASE_FILES
+            or set(self.manifest["files"]) != keys
         ):
             raise ValueError("Unsupported release manifest")
         self.catalog_bytes = None
@@ -228,7 +305,12 @@ class Release:
             resource = path / file
             if file == "catalog.sqlite3" and not resource.is_file():
                 with gzip.open(resource.with_suffix(".sqlite3.gz"), "rb") as compressed:
-                    self.catalog_bytes = compressed.read()
+                    limit = self.manifest.get("catalogue_bytes", MAX_CATALOG_BYTES)
+                    if not 1 <= limit <= MAX_CATALOG_BYTES:
+                        raise ValueError("Compressed catalogue exceeds its supported size")
+                    self.catalog_bytes = compressed.read(limit + 1)
+                    if len(self.catalog_bytes) > limit:
+                        raise ValueError("Compressed catalogue exceeds its declared size")
                 actual = sha256(self.catalog_bytes).hexdigest()
             else:
                 actual = digest(resource)
@@ -236,6 +318,12 @@ class Release:
                 raise ValueError(f"Release checksum mismatch for {file}")
         self.training = read_json(path / "model.json")
         model_integrity(self.training)
+        if version == 2:
+            from pyliftover import LiftOver
+
+            if "sequence" not in self.training:
+                raise ValueError("Reference release is missing sequence model")
+            self.chain = LiftOver(str(path / "lift.chain.gz"))
         self.benchmark = read_json(path / "benchmark.json")
         self.release_id = release_id
 
@@ -300,6 +388,26 @@ class Release:
         if not match:
             raise ValueError("outside_reference_checked_published_catalogue")
         return allele, json.loads(match["annotations"])
+
+    def genome(self, conn):
+        if self.reference_metadata is None:
+            return nullcontext()
+        return GenomeReference(conn, self.reference_metadata, self.chain, self.sequence_path)
+
+    def resolve(self, conn, key, build, genome):
+        if genome is None:
+            allele, transcripts = self.load_allele(conn, key, build)
+            return allele, transcripts, True, None
+        allele, reason = genome.check(Allele.parse(key), build)
+        if reason:
+            return allele, [], False, reason
+        row = conn.execute("SELECT annotations FROM allele WHERE id=?", (allele.key,)).fetchone()
+        mapped = genome.at(allele)
+        if row is not None:
+            stored = json.loads(row["annotations"])
+            seen = {t["transcript"] for t in stored}
+            return allele, (stored + [t for t in mapped if t["transcript"] not in seen])[:8], True, None
+        return allele, mapped, False, None if mapped else "no_supported_spliced_transcript"
 
 
 class Releases:

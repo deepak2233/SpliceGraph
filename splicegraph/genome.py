@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 CHROMS = {str(i) for i in range(1, 23)} | {"X", "Y"}
 BASES = frozenset("ACGT")
-COMPLEMENT = str.maketrans("ACGT", "TGCA")
+COMPLEMENT = str.maketrans("ACGTN", "TGCAN")
 BIN = 250_000
 
 
@@ -43,10 +43,9 @@ class Allele:
         parts = text.strip().split(":")
         if len(parts) != 4:
             raise ValueError("invalid_variant_format")
-        try:
-            pos = int(parts[1])
-        except ValueError:
-            raise ValueError("invalid_position") from None
+        if not re.fullmatch(r"[0-9]{1,9}", parts[1]):
+            raise ValueError("invalid_position")
+        pos = int(parts[1])
         return cls(parts[0], pos, parts[2].upper(), parts[3].upper())
 
 
@@ -55,6 +54,8 @@ def lift_allele(allele, chain):
     if not mappings or len(mappings) != 1:
         raise ValueError("liftover_missing_or_ambiguous")
     chrom, offset, strand, _ = mappings[0]
+    if strand not in ("+", "-"):
+        raise ValueError("liftover_missing_or_ambiguous")
     ref, alt = allele.ref, allele.alt
     if strand == "-":
         ref, alt = ref.translate(COMPLEMENT), alt.translate(COMPLEMENT)
@@ -69,6 +70,9 @@ class Transcript:
     strand: str
     status: str
     exons: tuple[tuple[int, int], ...]
+
+    def junctions(self):
+        return tuple((a[1], b[0]) for a, b in zip(self.exons, self.exons[1:]))
 
     def annotation(self, a: Allele):
         if not self.exons or not self.exons[0][0] <= a.pos <= self.exons[-1][1]:
@@ -128,10 +132,16 @@ def features(a, ann):
     ]
 
 
-def read_vcf(text, limit):
+def read_vcf(text, limit, build=None):
     variants = []
     header = False
-    for line in text.splitlines():
+    for line in text.removeprefix("\ufeff").splitlines():
+        if line.startswith("##reference=") and build:
+            reference = line.split("=", 1)[1]
+            matches = set(re.findall(r"(?i)(?<![a-z0-9])(GRCh3[78]|hg19|hg38)(?![0-9])", reference))
+            versions = {"GRCh37" if x.lower() in ("grch37", "hg19") else "GRCh38" for x in matches}
+            if versions and versions != {build}:
+                raise ValueError("VCF_reference_build_mismatch")
         if not line.strip() or line.startswith("##"):
             continue
         cols = line.rstrip().split("\t")

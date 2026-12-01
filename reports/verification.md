@@ -1,5 +1,21 @@
 # Verification record
 
+## SpliceGraph 2.0
+
+The signed public release `sg-20261202-sequence-2` indexes 1,363,603 GRCh38 bases and 5,458 transcripts. Its 2,469 published alleles remain available. The full-reference lab build uses the same training and evaluation outputs with an on-disk human nuclear genome.
+
+| Check | Observed outcome |
+|---|---|
+| Automated tests | 28 passed with SQLite and a disposable PostgreSQL 16.2 cluster |
+| Reference intake | Off-catalogue GRCh37 and GRCh38 examples gave the same allele and sequence outputs. Incorrect REF bases, duplicate alleles, malformed positions and unsupported variants received distinct reasons |
+| Evidence and assay logic | Both-strand exon skip projection, published conflict graph, measured junction provenance, paired flank coverage, declared targets and low or missing support passed |
+| Lifecycle | V1 job migration and replay, expired worker recovery, stable slot assignments across pages, CSV parity, feedback replay and tenant isolation passed |
+| Hosted request sizing | Three local ASGI runs of 200 high-evidence variants took 0.46 to 0.56 seconds and returned 1.48 MB each |
+
+The independent Smith–Kitzman matched reporter cohort had 1,037 noncanonical exonic variants and 419 positives. At 50 review slots, SpliceAI found 44 effects, Pangolin found 40 and the sequence model found 32. The sequence ranker stays experimental. The Drost exact-junction audit yielded two interpretable complete exon skips, both matched by the first candidate. Two cases provide no reliable estimate of junction accuracy.
+
+## Previous release
+
 Release `sg-20261201-public-2` was prepared from 12 checksum-pinned source files and verified against its Ed25519 trust key. Its public catalogue contains 2,469 reference-checked variants and 778 tissue-specific SpliceMap junction records across blood and cultured fibroblasts.
 
 ## Engineering checks

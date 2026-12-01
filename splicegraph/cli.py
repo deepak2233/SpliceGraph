@@ -42,12 +42,15 @@ def parser():
     fit = commands.add_parser("train", help="Fit and freeze development-only models")
     fit.add_argument("--prepared", type=Path, default=Path("work/prepared"))
     fit.add_argument("--model", type=Path, default=Path("work/model.json"))
+    fit.add_argument("--inputs", type=Path, default=Path("work/inputs"))
+    fit.add_argument("--legacy", action="store_true", help="Reproduce the original compact model")
     bench = commands.add_parser("benchmark", help="Score the external cohorts with a frozen model")
     bench.add_argument("--prepared", type=Path, default=Path("work/prepared"))
     bench.add_argument("--model", type=Path, default=Path("work/model.json"))
     bench.add_argument("--report", type=Path, default=Path("work/benchmark.json"))
     bench.add_argument("--budget", type=int, default=20)
     bench.add_argument("--predictor-scores", type=Path)
+    bench.add_argument("--inputs", type=Path, default=Path("work/inputs"))
     key = commands.add_parser("keygen", help="Generate an Ed25519 release keypair")
     key.add_argument("--private", type=Path, required=True)
     key.add_argument("--public", type=Path, required=True)
@@ -60,6 +63,23 @@ def parser():
     build.add_argument("--private", type=Path, required=True)
     build.add_argument("--coverage", type=Path)
     build.add_argument("--predictor-scores", type=Path)
+    build.add_argument("--inputs", type=Path, default=Path("work/inputs"))
+    build.add_argument("--reference", choices=("panel", "genome"), default="panel")
+    score = commands.add_parser("score-spliceai", help="Run an installed, licensed SpliceAI CLI on human SNVs")
+    score.add_argument("--vcf", type=Path, required=True)
+    score.add_argument("--output", type=Path, required=True)
+    score.add_argument("--exec", dest="executable", type=Path, required=True)
+    score.add_argument("--fasta", type=Path, required=True)
+    score.add_argument("--fasta-sha256", required=True)
+    score.add_argument("--provider-version", required=True)
+    score.add_argument("--terms", required=True, help="Provenance for your licensed local runtime")
+    score.add_argument("--build", choices=("GRCh37", "GRCh38"), default="GRCh38")
+    score.add_argument("--distance", type=int, default=50)
+    score.add_argument("--raw", action="store_true")
+    score.add_argument("--timeout", type=int, default=3600)
+    score.add_argument("--id", default=DEFAULT_RELEASE)
+    score.add_argument("--release-root", type=Path, default=Path("data/releases"))
+    score.add_argument("--public", type=Path, default=Path("data/release-public.pem"))
     verify = commands.add_parser("verify-release", help="Verify signature and file digests")
     verify.add_argument("--id", default=DEFAULT_RELEASE)
     verify.add_argument("--release-root", type=Path, default=Path("data/releases"))
@@ -132,14 +152,14 @@ def main(argv=None):
     elif args.command == "train":
         from .research import train
 
-        frozen = train(args.prepared, args.model)
+        frozen = train(args.prepared, args.model, None if args.legacy else args.inputs)
         value = {k: frozen[k] for k in ("policy", "blood_ledger", "reporter_training_count")}
     elif args.command == "benchmark":
         from .research import evaluate
 
         if not 1 <= args.budget <= 1000:
             p.error("Budget must be between 1 and 1000")
-        result = evaluate(args.prepared, args.model, args.report, args.budget, args.predictor_scores)
+        result = evaluate(args.prepared, args.model, args.report, args.budget, args.predictor_scores, args.inputs)
         value = {
             "report": str(args.report),
             "cohort": result["external_blood_cohort"],
@@ -162,6 +182,17 @@ def main(argv=None):
             args.private,
             args.predictor_scores,
             args.coverage,
+            reference_inputs=args.inputs,
+            scope=args.reference,
+        )
+    elif args.command == "score-spliceai":
+        from .provider_spliceai import score_spliceai
+
+        release = Releases(args.release_root, args.public).get(args.id)
+        value = score_spliceai(
+            release, args.vcf, args.output, args.executable, args.fasta, args.fasta_sha256,
+            args.provider_version, args.terms, build=args.build,
+            distance=args.distance, mask=not args.raw, timeout=args.timeout,
         )
     else:
         value = Releases(args.release_root, args.public).get(args.id).manifest

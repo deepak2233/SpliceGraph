@@ -125,7 +125,7 @@ def blood_inputs(models, row):
     ]
 
 
-def train(prepared, destination):
+def train(prepared, destination, reference_inputs=None):
     import numpy as np
     from sklearn.model_selection import StratifiedGroupKFold
 
@@ -198,6 +198,14 @@ def train(prepared, destination):
             s: digest(prepared / f"{s}.parquet") for s in ("MFASS", "Wai", "Drost", "VexSeq", "Canson")
         },
     }
+    if reference_inputs is not None:
+        from .sequence_research import SMITH_GENES, fit_sequence
+
+        locked = json.loads((prepared / "intake.json").read_text())["sources"]
+        sequence_reporter = [r for r in reporter if r["gene"] not in SMITH_GENES]
+        sequence_blood = [r for r in wai if r["gene"] not in SMITH_GENES]
+        held = {r["gene"] for r in drost + vex + canson}
+        training["sequence"] = fit_sequence(reference_inputs, locked, sequence_reporter, sequence_blood, held)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temp = destination.with_name(destination.name + ".tmp")
     temp.write_text(json.dumps(training, sort_keys=True, allow_nan=False, indent=2) + "\n")
@@ -366,7 +374,7 @@ def paired_assay_audit(rows):
     }
 
 
-def evaluate(prepared, model_path, destination, budget=20, predictor_feed=None):
+def evaluate(prepared, model_path, destination, budget=20, predictor_feed=None, reference_inputs=None):
     from .external import parse_scores
 
     prepared, model_path, destination = Path(prepared), Path(model_path), Path(destination)
@@ -454,6 +462,15 @@ def evaluate(prepared, model_path, destination, budget=20, predictor_feed=None):
             "Calibration is evaluated offline. Serving probabilities is disabled.",
         ],
     }
+    if bundle.get("sequence"):
+        from .sequence_research import evaluate_sequence
+
+        if reference_inputs is None:
+            raise ValueError("Sequence benchmark requires the locked reference inputs")
+        report["sequence_challenge"] = evaluate_sequence(
+            reference_inputs, intake["sources"], bundle["sequence"], rows,
+            open_study(prepared, "VexSeq"), bundle["sequence"]["motifs"], open_study(prepared, "Drost"),
+        )
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(destination.name + ".tmp")
     temporary.write_text(json.dumps(report, sort_keys=True, allow_nan=False, indent=2) + "\n")

@@ -1,6 +1,6 @@
 # SpliceGraph
 
-SpliceGraph is a research workbench for RNA follow-up on published human single-nucleotide variants. It normalises a variant batch, links each allele to versioned transcripts and original observations, and returns a review queue. The library includes a signed release built from public study files. The API and worker run locally with SQLite or separately with PostgreSQL.
+SpliceGraph ranks human single-nucleotide variants for a fixed number of RNA follow-up experiments. Submit a variant list or VCF, choose a specimen and assay, and set the lab budget. The review queue shows allocated slots, proposed RNA events, specimen support, and source observations.
 
 ## Run it
 
@@ -16,17 +16,17 @@ splicegraph serve --with-worker
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080), select **Load public examples**, and run the analysis. Select a row to inspect the transcript, specimen evidence, and source links. The BRCA2 example preserves an effect in the reporter and a blood RNA observation with no detected effect. Open **Benchmark** for the measured comparison. On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`.
 
-The bundled release powers these workflows without network calls or model credentials.
+Select **Load examples outside the catalogue** to test reference validation and scoring on published MLH1 variants held out of the sequence model. The bundled release runs without network calls or model credentials.
 
 ## Vercel workbench
 
 Open the [live SpliceGraph workbench](https://splicegraph.vercel.app/).
 
-The Vercel entrypoint is `app.py`. It serves the same signed catalogue, ranking code, evidence view, benchmark, and CSV export as the local workbench. `POST /v1/analysis` scores up to 200 published variants in the request. Batch history lives in the browser tab. The hosted page strips VCF sample and annotation fields before submitting the variant columns.
+The Vercel entrypoint is `app.py`. The hosted release serves up to 200 human SNVs per request using a compact GRCh38 reference panel. An allele outside that panel receives a manual-review reason. Use published alleles in the hosted app. Batch history lives in the browser tab. The page submits just the required VCF variant columns.
 
 Import the repository root as a FastAPI project on Vercel. The bundled release includes a compressed SQLite catalogue. The application verifies its uncompressed bytes against the signed checksum and opens it read-only in memory. The full training and validation commands and the PostgreSQL worker service are available from the same repository.
 
-## The first measured result
+## What the benchmarks show
 
 The held-out Drost cohort contains 91 interpretable blood-SNV outcomes after mapping, filtering and deduplication. It is a previously referred population, with 63 recorded positives.
 
@@ -40,7 +40,16 @@ The held-out Drost cohort contains 91 interpretable blood-SNV outcomes after map
 
 The transfer experiment tied SpliceAI at the chosen budget and had lower average precision. The paired gene-bootstrap interval for the gain was **-3 to 0** effects per 20 slots. The release uses the simpler blood-only model for unresolved targeted blood-RNA cases. The application reports ranking and supplies source evidence. Probability serving is disabled pending validation in the intended lab population.
 
-The benchmark also reports label pooling, unseen genes, calibration, signed Vex-seq comparisons and pair-level Canson disagreements. The full report is part of the signed release and is available at `/v1/benchmark`. Small retrospective differences cannot establish the value of prospective lab routing.
+The sequence model uses strand-oriented REF and ALT features with three masked heads for large reporter loss, signed reporter change and the blood-RNA endpoint. It learned from 26,603 MFASS measurements and 178 Wai blood-RNA variants after the new holdout exclusions. On 1,037 matched noncanonical exonic variants in the Smith–Kitzman reporter challenge, it scored below both published predictors.
+
+| Model | Confirmed effects in 20 slots | Confirmed effects in 50 slots | Average precision |
+|---|---:|---:|---:|
+| Published SpliceAI | 19 | 44 | 0.594 |
+| Published Pangolin | 20 | 40 | 0.606 |
+| SpliceGraph sequence model | 15 | 32 | 0.481 |
+| Splice-site distance | 16 | 33 | 0.438 |
+
+The blood-only ranker remains active. The app exposes the sequence outputs as research indices. The signed benchmark records matched and full denominators, Vex-seq transfer, and exact exon-skip matches where Drost supplies mappable RNA HGVS. Prospective lab gains, calibration in new populations, and tissue-specific detection probabilities require additional validation.
 
 ## Release and queue
 
@@ -56,10 +65,12 @@ flowchart TD
 ```
 
 - **Ingestion** checks upstream hashes, filters the author-defined MFASS endpoint, checks human reference alleles and maps to GRCh38. It writes Parquet plus a cohort ledger. Coverage absence, inconclusive assays, and conflicting observations remain explicit.
-- **Release** signs the model, reference catalogue and aggregate benchmark with Ed25519. Each batch pins a release ID. The worker validates the signature and file hashes before opening a release. It derives scores only for variants in the signed public catalogue.
+- **Reference validation** checks actual GRCh38 bases and uses a pinned chain for unique GRCh37 liftovers. An indexed transcript set supports off-catalogue SNVs on both strands. The bundled index covers a public panel. The lab build supports the full human nuclear assembly.
+- **Events and evidence** connect alleles to versioned transcripts, reference joins, candidate exon skips and cryptic joins, possible retained introns, and published assay observations. Predicted, coordinate-mapped observed, and category-only events retain separate provenance.
+- **Release** signs the model, reference catalogue, liftover chain and benchmark with Ed25519. Each batch pins a release ID. The worker verifies the signature and hashes before opening a release.
 - **Execution** uses a PostgreSQL row lease with fencing tokens and checkpointed results. A failed worker can resume a batch without rewriting completed items. Identical idempotent submissions replay the original job.
-- **Serving** exposes ranked, direct-review, manual-review and rejected items. Citations to the same published observation are linked together and remain accessible. A mapped annotated join is evidence context. An exact predicted event appears when an eligible imported predictor reports one. The app displays GTEx reference PSI and median splice-site reads for matched junctions. A supported bulk-RNA decision requires per-sample coverage from the appropriate assay.
-- **Data scope** is human nuclear SNVs from the release catalogue. A VCF can contain multiple ALT alleles. The service reads only genomic coordinates and alleles, dropping user identifiers and genotype fields. Import another public dataset by reviewing its scope and terms, mapping it to GRCh38, and creating a new signed release.
+- **Allocation** assigns up to the requested budget from the ranked queue and reports unfilled slots. Direct-review, manual-review, duplicate and rejected rows stay visible. The dashboard and worker share the same scoring and CSV contract.
+- **Assay support** checks declared GRCh38 target intervals for targeted RNA and per-junction sample counts for bulk RNA sequencing. GTEx reference PSI and median reads provide context. Bulk exon-skip evaluation requires coverage for both annotated flanks.
 
 ## API
 
@@ -68,16 +79,18 @@ flowchart TD
 | `GET /health/ready` | Database and active signed release are ready |
 | `GET /v1/release` | Release ID, annotation, catalogue size and model capabilities |
 | `GET /v1/examples?q=BRCA2` | Search for published variants by gene or coordinate prefix |
-| `POST /v1/jobs` | JSON with `variants` or `vcf`, plus build, tissue and assay. Returns a job ID |
+| `POST /v1/jobs` | Accepts a variant batch, build, tissue, assay and slot budget. Returns a job ID |
 | `GET /v1/jobs/{id}` | State, processed count and pinned release |
 | `GET /v1/jobs/{id}/results?offset=0&limit=25` | Paginated results. Optional `status` filter |
+| `GET /v1/jobs/{id}/allocation` | Final allocated and unfilled slot counts |
 | `GET /v1/jobs/{id}/export` | CSV summary with provenance IDs |
+| `POST` and `GET /v1/jobs/{id}/observations` | Record and retrieve follow-up outcomes in authenticated lab mode |
 | `GET /v1/jobs` | Batch history for the current workspace |
 | `GET /v1/benchmark` | Aggregate retrospective results |
 | `GET /v1/metrics` | Queue, throughput and timing observations |
 | `GET /openapi.json` | HTTP schema |
 
-A post body has the shape `{"genome_build":"GRCh38","tissue":"blood","assay":"targeted_rna","variants":["CHROM:POS:REF:ALT"]}`. The public examples endpoint supplies usable alleles. In demo mode, retain the cookie across CLI requests. In lab mode, use a workspace bearer key. An optional `Idempotency-Key` header can be reused with the same normalised request.
+A post body can include `{"genome_build":"GRCh38","tissue":"blood","assay":"targeted_rna","budget":20,"variants":["CHROM:POS:REF:ALT"]}`. The public examples endpoint supplies usable alleles. Optional `assay_targets` entries take `chrom`, `start`, `end` and optional `strand` on GRCh38. In demo mode, retain the cookie across CLI requests. In lab mode, use a workspace bearer key. Reuse the same `Idempotency-Key` and body to replay a submission.
 
 ## Run the services with PostgreSQL
 
@@ -105,7 +118,9 @@ splicegraph verify-release --id local-research-1 --public private/release-public
 
 Start a rebuilt release with `SPLICEGRAPH_ACTIVE_RELEASE=local-research-1` and `SPLICEGRAPH_TRUST_KEY=private/release-public.pem`. The benchmark validates the exact prepared cohort hashes recorded by the frozen model. Source URLs, checksums, identifier mapping and usage terms live in [data/sources.lock.json](data/sources.lock.json) and [Data sources](data/README.md).
 
-The optional predictor import format covers SpliceAI, Pangolin, SpliceAI2, AlphaGenome 2, AbSplice and SpliceVault. The bundled release contains no external weights or per-variant predictor scores. Licensed or approved exports can be supplied with `--predictor-scores` for a matched retrospective comparison and review evidence. `--coverage` takes mapped per-junction group counts. The provided API and workers run without either optional feed.
+Build a full reference release by adding `--reference genome --release-root work/releases` to the release command. Mount the full release, previous retained releases and trust key in the lab environment. Keep the reference and transcript index on the release volume.
+
+The `score-spliceai` command runs an installed, licensed SpliceAI executable on reference-checked SNVs. The predictor TSV also supports approved SpliceAI2, Pangolin, AlphaGenome 2, AbSplice and SpliceVault outputs. `--coverage` accepts mapped per-junction group counts. See [Data sources and provider setup](data/README.md).
 
 ## Verify
 
