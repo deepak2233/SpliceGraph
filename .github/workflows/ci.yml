@@ -1,0 +1,26 @@
+name: SpliceGraph
+on: [push, pull_request]
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-bookworm
+        env:
+          POSTGRES_USER: splicegraph
+          POSTGRES_PASSWORD: test-local-only
+          POSTGRES_DB: splicegraph
+        ports: [5432:5432]
+        options: --health-cmd "pg_isready -U splicegraph -d splicegraph" --health-interval 4s --health-timeout 3s --health-retries 10
+    env:
+      SPLICEGRAPH_TEST_POSTGRES_URL: postgresql://splicegraph:test-local-only@localhost:5432/splicegraph
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install --constraint constraints.txt '.[test]'
+      - run: splicegraph verify-release
+      - run: python -m unittest discover -s tests -v
+      - run: node --check splicegraph/static/workbench.js

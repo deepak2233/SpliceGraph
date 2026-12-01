@@ -1,0 +1,488 @@
+{
+  "active_blood_model": "blood_only",
+  "assay_transfer_minus_spliceai_at_budget": 0,
+  "calibration_exploratory": {
+    "assay_transfer_probability": {
+      "bins": [
+        {
+          "count": 27,
+          "lower": 0.0,
+          "mean_score": 0.09694470256585987,
+          "observed": 0.37037037037037035,
+          "upper": 0.2
+        },
+        {
+          "count": 7,
+          "lower": 0.2,
+          "mean_score": 0.30915318988755164,
+          "observed": 0.7142857142857143,
+          "upper": 0.4
+        },
+        {
+          "count": 24,
+          "lower": 0.4,
+          "mean_score": 0.5354288472472979,
+          "observed": 0.6666666666666666,
+          "upper": 0.6
+        },
+        {
+          "count": 25,
+          "lower": 0.6,
+          "mean_score": 0.6928279325790784,
+          "observed": 0.96,
+          "upper": 0.8
+        },
+        {
+          "count": 8,
+          "lower": 0.8,
+          "mean_score": 0.8518285056671415,
+          "observed": 1,
+          "upper": 1.0
+        }
+      ],
+      "brier": 0.2160059274866279,
+      "count": 91,
+      "estimated_slope": 0.7682512504134472
+    },
+    "blood_only_probability": {
+      "bins": [
+        {
+          "count": 27,
+          "lower": 0.0,
+          "mean_score": 0.09521679076655631,
+          "observed": 0.37037037037037035,
+          "upper": 0.2
+        },
+        {
+          "count": 7,
+          "lower": 0.2,
+          "mean_score": 0.31181529378054385,
+          "observed": 0.7142857142857143,
+          "upper": 0.4
+        },
+        {
+          "count": 24,
+          "lower": 0.4,
+          "mean_score": 0.5406506106442546,
+          "observed": 0.6666666666666666,
+          "upper": 0.6
+        },
+        {
+          "count": 26,
+          "lower": 0.6,
+          "mean_score": 0.696363572583036,
+          "observed": 0.9615384615384616,
+          "upper": 0.8
+        },
+        {
+          "count": 7,
+          "lower": 0.8,
+          "mean_score": 0.8423687830349065,
+          "observed": 1,
+          "upper": 1.0
+        }
+      ],
+      "brier": 0.21653931627080397,
+      "count": 91,
+      "estimated_slope": 0.7497851594699629
+    },
+    "prevalence_probability": {
+      "bins": [
+        {
+          "count": 91,
+          "lower": 0.2,
+          "mean_score": 0.3013698630136986,
+          "observed": 0.6923076923076923,
+          "upper": 0.4
+        }
+      ],
+      "brier": 0.3658501378523897,
+      "count": 91,
+      "estimated_slope": null
+    },
+    "published_spliceai_probability": {
+      "bins": [
+        {
+          "count": 30,
+          "lower": 0.0,
+          "mean_score": 0.07590183111849505,
+          "observed": 0.23333333333333334,
+          "upper": 0.2
+        },
+        {
+          "count": 4,
+          "lower": 0.2,
+          "mean_score": 0.27242609247236205,
+          "observed": 1,
+          "upper": 0.4
+        },
+        {
+          "count": 5,
+          "lower": 0.4,
+          "mean_score": 0.495467128558922,
+          "observed": 0.8,
+          "upper": 0.6
+        },
+        {
+          "count": 5,
+          "lower": 0.6,
+          "mean_score": 0.7188158732020087,
+          "observed": 0.8,
+          "upper": 0.8
+        },
+        {
+          "count": 47,
+          "lower": 0.8,
+          "mean_score": 0.9470427866846026,
+          "observed": 0.9361702127659575,
+          "upper": 1.0
+        }
+      ],
+      "brier": 0.1381148431488271,
+      "count": 91,
+      "estimated_slope": 0.7729513748106936
+    }
+  },
+  "canson_paired_audit": {
+    "direction": {
+      "patient_only": 5,
+      "reporter_only": 1,
+      "same_direction": 100
+    },
+    "mapped_pairs": 106,
+    "published_comparison": {
+      "Complete concordance": 37,
+      "High concordance (most abundant transcript)": 37,
+      "Low concordance (minor transcript)": 7,
+      "No concordance": 3
+    },
+    "reporter_aberration_threshold": 0.2
+  },
+  "design": "retrospective referred adult blood RNA with confirmed target assay and validated mapped human SNVs",
+  "development": {
+    "blood_independent_groups": 49,
+    "blood_ledger": {
+      "candidate_alleles": 221,
+      "duplicate_interpretable_assays": 0,
+      "genes": 49,
+      "inconclusive": 2,
+      "positives": 66,
+      "used": 219
+    },
+    "blood_removed_overlapping_alleles": 6,
+    "reporter_training_count": 26603,
+    "reporter_training_positives": 1000
+  },
+  "external_blood_cohort": {
+    "candidate_alleles": 92,
+    "duplicate_interpretable_assays": 0,
+    "genes": 57,
+    "inconclusive": 1,
+    "positives": 63,
+    "used": 91
+  },
+  "gene_cluster_bootstrap_95_interval": [
+    -3.0,
+    0.0
+  ],
+  "intake": {
+    "Canson": {
+      "mapped_pairs": 106,
+      "missing_matching_SNV_reporter": 8,
+      "usable_rows": 212
+    },
+    "Drost": {
+      "assay_rows": 216,
+      "mapped_adult_blood_SNV_assays": 92,
+      "non_SNV_or_unknown_HGVS": 24,
+      "tissue_amniocytes": 3,
+      "tissue_blood": 103,
+      "tissue_cord_blood": 1,
+      "tissue_fibroblasts": 71,
+      "tissue_hek293t": 38,
+      "usable_rows": 192
+    },
+    "MFASS": {
+      "author_eligible": 27733,
+      "author_positive": 1050,
+      "controls_or_reference": 3697,
+      "mutant_rows": 28972,
+      "no_author_label": 1239,
+      "no_transcript": 4,
+      "processed_rows": 32669,
+      "reference_mismatch": 1,
+      "usable_rows": 27728
+    },
+    "SpliceMap": {
+      "blood": 339,
+      "fibroblasts": 439
+    },
+    "VexSeq": {
+      "processed_rows": 2055,
+      "unsupported_allele": 95,
+      "usable_rows": 3920
+    },
+    "Wai": {
+      "gene_annotation_mismatch": 15,
+      "non_SNV_or_unmapped": 13,
+      "published_rows": 257,
+      "reference_mismatch": 2,
+      "usable_rows": 227
+    }
+  },
+  "limitations": [
+    "External population was referred for research follow-up.",
+    "Pangolin uses the paper's published scores and is an exploratory comparison.",
+    "Gene bootstrap is retrospective and does not measure between-site variation.",
+    "Coverage-aware assay routing requires a separate matched bulk RNA cohort.",
+    "Calibration is evaluated offline. Serving probabilities is disabled."
+  ],
+  "metrics_full_denominator": {
+    "Pangolin_exploratory": {
+      "average_precision_on_scored": 0.9643387401238306,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "SpliceAI": {
+      "average_precision_on_scored": 0.9640339938731967,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "assay_transfer": {
+      "average_precision_on_scored": 0.9101563961256718,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "blood_only": {
+      "average_precision_on_scored": 0.910421010722303,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "distance": {
+      "average_precision_on_scored": 0.8690445590002447,
+      "confirmed_in_slots": 18,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 45,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.9
+    },
+    "pooled": {
+      "average_precision_on_scored": 0.8949143502373198,
+      "confirmed_in_slots": 19,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 44,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.95
+    }
+  },
+  "model_sha256": "cb103085ca6e421f513c21ada7bdefd001c2940325c840a5792ccc6d86053f18",
+  "pairwise_comparisons": {
+    "Pangolin_exploratory": {
+      "Pangolin_exploratory": {
+        "average_precision_on_scored": 0.9643387401238306,
+        "confirmed_in_slots": 20,
+        "eligible": 91,
+        "empty_slots": 0,
+        "filled_slots": 20,
+        "missed_positives": 43,
+        "positive_fraction": 0.6923076923076923,
+        "positives": 63,
+        "scored": 91,
+        "slot_budget": 20,
+        "unscored": 0,
+        "yield_per_slot": 1.0
+      },
+      "assay_transfer": {
+        "average_precision_on_scored": 0.9101563961256718,
+        "confirmed_in_slots": 20,
+        "eligible": 91,
+        "empty_slots": 0,
+        "filled_slots": 20,
+        "missed_positives": 43,
+        "positive_fraction": 0.6923076923076923,
+        "positives": 63,
+        "scored": 91,
+        "slot_budget": 20,
+        "unscored": 0,
+        "yield_per_slot": 1.0
+      }
+    },
+    "SpliceAI": {
+      "SpliceAI": {
+        "average_precision_on_scored": 0.9640339938731967,
+        "confirmed_in_slots": 20,
+        "eligible": 91,
+        "empty_slots": 0,
+        "filled_slots": 20,
+        "missed_positives": 43,
+        "positive_fraction": 0.6923076923076923,
+        "positives": 63,
+        "scored": 91,
+        "slot_budget": 20,
+        "unscored": 0,
+        "yield_per_slot": 1.0
+      },
+      "assay_transfer": {
+        "average_precision_on_scored": 0.9101563961256718,
+        "confirmed_in_slots": 20,
+        "eligible": 91,
+        "empty_slots": 0,
+        "filled_slots": 20,
+        "missed_positives": 43,
+        "positive_fraction": 0.6923076923076923,
+        "positives": 63,
+        "scored": 91,
+        "slot_budget": 20,
+        "unscored": 0,
+        "yield_per_slot": 1.0
+      }
+    }
+  },
+  "primary_prespecified_comparator": "SpliceAI",
+  "spliceai_common_denominator": {
+    "SpliceAI": {
+      "average_precision_on_scored": 0.9640339938731967,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "assay_transfer": {
+      "average_precision_on_scored": 0.9101563961256718,
+      "confirmed_in_slots": 20,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 43,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "distance": {
+      "average_precision_on_scored": 0.8690445590002447,
+      "confirmed_in_slots": 18,
+      "eligible": 91,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 45,
+      "positive_fraction": 0.6923076923076923,
+      "positives": 63,
+      "scored": 91,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.9
+    }
+  },
+  "unseen_gene_full_denominator": {
+    "SpliceAI": {
+      "average_precision_on_scored": 0.9612430525311568,
+      "confirmed_in_slots": 20,
+      "eligible": 59,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 19,
+      "positive_fraction": 0.6610169491525424,
+      "positives": 39,
+      "scored": 59,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 1.0
+    },
+    "assay_transfer": {
+      "average_precision_on_scored": 0.9105578375229924,
+      "confirmed_in_slots": 19,
+      "eligible": 59,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 20,
+      "positive_fraction": 0.6610169491525424,
+      "positives": 39,
+      "scored": 59,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.95
+    },
+    "distance": {
+      "average_precision_on_scored": 0.8862969051631925,
+      "confirmed_in_slots": 19,
+      "eligible": 59,
+      "empty_slots": 0,
+      "filled_slots": 20,
+      "missed_positives": 20,
+      "positive_fraction": 0.6610169491525424,
+      "positives": 39,
+      "scored": 59,
+      "slot_budget": 20,
+      "unscored": 0,
+      "yield_per_slot": 0.95
+    }
+  },
+  "vexseq_reporter_transfer": {
+    "hepg2": {
+      "spearman": 0.061697756275490324,
+      "usable": 1960
+    },
+    "k562": {
+      "spearman": 0.030077520202926786,
+      "usable": 1960
+    }
+  }
+}

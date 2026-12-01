@@ -1,0 +1,13 @@
+.git
+.vercel
+.venv
+work
+var
+private
+__pycache__
+*.egg-info
+build
+dist
+tests
+reports
+ops

@@ -1,0 +1,108 @@
+{
+  "reference": "GRCh38",
+  "snapshot": "2026-12-01",
+  "files": {
+    "hg38.2bit": {
+      "urls": [
+        "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.2bit"
+      ],
+      "terms": "Human GRCh38 primary chromosome reference. UCSC browser data terms.",
+      "size": 835393456,
+      "sha256": "1f67aaa17a77b327738fe750ab37430a85dddf73c7d9189385ad1839259acec0"
+    },
+    "lift.chain.gz": {
+      "urls": [
+        "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz"
+      ],
+      "terms": "UCSC human assembly crosswalk. UCSC browser data terms.",
+      "size": 227698,
+      "sha256": "5c0598e500ceb5a78c73086929e8ef993aec309bcafb595139b53d440b125a1d"
+    },
+    "annotation.gtf.gz": {
+      "urls": [
+        "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_50/gencode.v50.annotation.gtf.gz"
+      ],
+      "terms": "GENCODE 50 reference transcript annotation and citation terms.",
+      "size": 124527720,
+      "sha256": "83fba3e9b03f0b8c958f3595c6c350adc55f468abf8b0e47b6d5284cfe13a453"
+    },
+    "mane.gz": {
+      "urls": [
+        "https://ftp.ncbi.nlm.nih.gov/refseq/MANE/MANE_human/release_1.4/MANE.GRCh38.v1.4.summary.txt.gz"
+      ],
+      "terms": "NCBI/EMBL-EBI MANE 1.4 open reference data.",
+      "size": 1113014,
+      "sha256": "4b3992457556e302a5e47e18a305bb4763718377696ca37d5a6b34df7db630d2"
+    },
+    "refseq.tsv.gz": {
+      "urls": [
+        "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/database/ncbiRefSeqCurated.txt.gz"
+      ],
+      "terms": "NCBI RefSeq curated transcript coordinates, provided by UCSC. Reference snapshot.",
+      "size": 4801131,
+      "sha256": "67090326b606658bdabdfe5f8dcb97b7943ac802c7945399522be7174ec021ca"
+    },
+    "mfass.tsv": {
+      "urls": [
+        "https://raw.githubusercontent.com/KosuriLab/MFASS/9a8e4f27106be52aeb11acad27f95f5cded663a8/processed_data/snv/snv_data_clean.txt"
+      ],
+      "terms": "Cheung et al., GSE120695. Acquired for research; upstream data is not redistributed.",
+      "size": 41445250,
+      "sha256": "a637ca0e307e66ff48811ec7efa22b9ce453bc7883b04f0cacb867f7283132d8"
+    },
+    "wai.xlsx": {
+      "urls": [
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7272326/supplementaryFiles"
+      ],
+      "terms": "Wai et al., Genetics in Medicine, CC BY 4.0 publication. Embedded predictor scores used for historical study comparison only.",
+      "size": 62874,
+      "sha256": "1d82ab1c2ed8e8bdebfaf8c069d7ac32deee316d4161add172f5c461d045dc9a",
+      "archive_member": "41436_2020_766_MOESM3_ESM.xlsx",
+      "max_archive_bytes": 10485760
+    },
+    "drost.xlsx": {
+      "urls": [
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC12547740/supplementaryFiles"
+      ],
+      "terms": "Drost et al., Human Genetics and Genomics Advances, CC BY 4.0 publication. Embedded predictor scores used for historical study comparison only.",
+      "size": 182796,
+      "sha256": "a3a69202b8f0d9ecb7fa22a16991d5e4d583b5ae72fd598206ea5c2b4c5c14ca",
+      "archive_member": "mmc2.xlsx",
+      "max_archive_bytes": 58915848
+    },
+    "canson.xlsx": {
+      "urls": [
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13753216/supplementaryFiles"
+      ],
+      "terms": "Canson et al., Genome Medicine, CC BY 4.0 publication. Source attribution retained.",
+      "size": 289844,
+      "sha256": "a84c4d2c68245594334e4a6dff92db0743bf423e39039c22070c72156795b39c",
+      "archive_member": "13073_2026_1746_MOESM2_ESM.xlsx",
+      "max_archive_bytes": 10485760
+    },
+    "vex_delta.tsv": {
+      "urls": [
+        "https://raw.githubusercontent.com/scottiadamson/Vex-seq/36d9c4a6e5e74def46b3cada69d3166f08c54bd5/processed_files/delta_PSI_values.tsv"
+      ],
+      "terms": "Adamson et al., Genome Biology. Article data waiver CC0 unless otherwise stated.",
+      "size": 265987,
+      "sha256": "2f4269237c252f852deb3956e43f38a2a3a138a9508c15ece352eb37c19ae326"
+    },
+    "splicemap_blood.csv.gz": {
+      "urls": [
+        "https://zenodo.org/records/6408906/files/Whole_Blood_splicemap_psi3_method=kn_event_filter=median_cutoff.csv.gz?download=1"
+      ],
+      "terms": "Precomputed GRCh38 SpliceMaps, Zenodo 6408906. MIT license with citation to Wagner et al.",
+      "size": 10343804,
+      "sha256": "a6d02157166284330ca21b88803918ff171c3be7d5142da821149a4af5544a44"
+    },
+    "splicemap_fibroblasts.csv.gz": {
+      "urls": [
+        "https://zenodo.org/records/6408906/files/Cells_Cultured_fibroblasts_splicemap_psi3_method=kn_event_filter=median_cutoff.csv.gz?download=1"
+      ],
+      "terms": "Precomputed GRCh38 SpliceMaps, Zenodo 6408906. MIT license with citation to Wagner et al.",
+      "size": 12874627,
+      "sha256": "059dd023be1f597c451c9b5004c69de3d894c7ad055cbf7e118d9572e7b769c6"
+    }
+  }
+}

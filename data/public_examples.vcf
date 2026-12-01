@@ -1,0 +1,9 @@
+##fileformat=VCFv4.2
+##reference=GRCh38
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+chr13	32326116	.	A	G	.	.	.
+chr17	43047657	.	T	C	.	.	.
+chr15	48412646	.	C	T	.	.	.
+chr11	108235839	.	G	A	.	.	.
+chr13	110201527	.	A	C	.	.	.
+chrX	130136690	.	C	T	.	.	.

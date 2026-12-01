@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#152a29">
+  <title>SpliceGraph | RNA follow-up workbench</title>
+  <link rel="stylesheet" href="/static/workbench.css">
+  <script defer src="/static/workbench.js"></script>
+</head>
+<body>
+  <a class="skip" href="#workbench">Skip to workbench</a>
+  <header class="mast">
+    <div class="mast-inner">
+      <a href="#workbench" class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SpliceGraph</a>
+      <nav aria-label="Workspace">
+        <button class="nav active" id="show-workbench" aria-current="page" type="button">Analysis</button>
+        <button class="nav" id="show-benchmark" type="button">Benchmark</button>
+      </nav>
+      <span class="edition" id="edition">Connecting</span>
+    </div>
+  </header>
+  <main class="page" id="workbench">
+    <div class="intro">
+      <div>
+        <h1>RNA follow-up workbench</h1>
+        <p>Review published human variants, their transcript context, and the evidence behind each follow-up decision.</p>
+      </div>
+      <div class="release-meta"><span id="release-id">Loading data release</span><span id="release-count"></span></div>
+    </div>
+    <div class="workspace-grid">
+      <aside class="input-column">
+        <section class="card input-card" aria-labelledby="input-title">
+          <h2 id="input-title">New analysis</h2>
+          <form id="analysis-form">
+            <label for="variants">Variant list or VCF</label>
+            <textarea id="variants" rows="6" spellcheck="false" placeholder="chromosome:position:ref:alt" aria-describedby="input-help" maxlength="500000"></textarea>
+            <small id="input-help">One allele per line. Use the coordinates of a published human variant.</small>
+            <div class="small-actions">
+              <button type="button" id="samples" class="link-button">Load public examples</button>
+              <label for="file" class="link-button file-label">Open VCF</label>
+              <input class="visually-hidden" id="file" type="file" accept=".vcf,.txt">
+            </div>
+            <div class="form-fields">
+              <div><label for="build">Genome build</label><select id="build"><option>GRCh38</option><option>GRCh37</option></select></div>
+              <div><label for="tissue">Specimen</label><select id="tissue"><option value="blood">Blood</option><option value="fibroblasts">Fibroblasts</option><option value="k562">K562</option><option value="hepg2">HepG2</option><option value="hek293t">HEK293T</option><option value="reporter_cells">Reporter cells</option></select></div>
+            </div>
+            <label for="assay">Assay</label>
+            <select id="assay"><option value="targeted_rna">Targeted RNA</option><option value="bulk_rnaseq">Bulk RNA sequencing</option><option value="reporter">Reporter assay</option></select>
+            <div id="lab-key" hidden><label for="key">Workspace API key</label><input type="password" id="key" autocomplete="off"></div>
+            <button class="primary" id="submit" type="submit" disabled>Run analysis <span aria-hidden="true">→</span></button>
+            <div class="form-message" id="form-message" role="status" aria-live="polite"></div>
+          </form>
+        </section>
+        <section class="card search-card" aria-labelledby="catalogue-title">
+          <h2 id="catalogue-title">Find a published variant</h2>
+          <form id="search-form">
+            <label class="visually-hidden" for="search">Gene or coordinate</label>
+            <input id="search" placeholder="Gene or coordinate" maxlength="35" autocomplete="off">
+            <button type="submit" class="subtle">Search</button>
+          </form>
+          <div id="search-results" aria-live="polite"></div>
+        </section>
+      </aside>
+      <section class="card result-card" aria-labelledby="results-title">
+        <div class="card-heading">
+          <div><h2 id="results-title">Review queue</h2><p class="quiet" id="job-meta">Run a batch to see results.</p></div>
+          <button class="subtle" id="download" hidden>Export CSV</button>
+        </div>
+        <div id="progress" class="progress" hidden role="status"></div>
+        <div id="empty" class="empty">
+          <div class="empty-mark" aria-hidden="true"><b></b><b></b><b></b></div>
+          <h3>Start with published examples</h3>
+          <p>Inspect a transcript, compare assay observations, and review the underlying publication.</p>
+          <button type="button" class="subtle" id="empty-examples">Load examples</button>
+        </div>
+        <div id="result-list" hidden>
+          <div class="result-tools"><label for="filter">Show</label><select id="filter"><option value="">All results</option><option value="ranked">Ranked</option><option value="direct_review">Direct review</option><option value="manual_review">Manual review</option><option value="rejected">Rejected</option></select></div>
+          <div class="scroll-table"><table><thead><tr><th scope="col">Rank</th><th scope="col">Variant</th><th scope="col">Gene</th><th scope="col">Decision</th><th scope="col">Evidence</th></tr></thead><tbody id="rows"></tbody></table></div>
+          <div class="pager"><span id="page-label"></span><button class="subtle" id="previous">Previous</button><button class="subtle" id="next">Next</button></div>
+        </div>
+      </section>
+    </div>
+    <section id="detail" class="card detail-card" aria-labelledby="detail-title" hidden>
+      <div class="card-heading"><div><h2 id="detail-title" tabindex="-1">Variant detail</h2><p class="quiet" id="detail-meta"></p></div><button class="subtle" id="close-details" type="button">Close</button></div>
+      <div id="detail-grid" class="detail-grid">
+        <div class="transcript-pane">
+          <h3>Transcript and junction</h3>
+          <label for="transcripts">Transcript</label>
+          <select id="transcripts"></select>
+          <canvas id="junction-visual" height="140" role="img" aria-label="Schematic showing the nearby annotated exon junction"></canvas>
+          <p class="quiet" id="junction-note"></p>
+          <h3>Specimen support</h3><p id="coverage" class="quiet"></p>
+          <h3>Ranking</h3><p id="ranking" class="quiet"></p>
+        </div>
+        <div><h3>Published observations</h3><p id="disagreement" class="disagreement" hidden>Published observations disagree across assay contexts.</p><div id="evidence"></div></div>
+      </div>
+    </section>
+    <section class="card history-card" aria-labelledby="history-title">
+      <div class="card-heading"><div><h2 id="history-title">Recent analyses</h2><p class="quiet" id="history-note">Jobs from this workspace appear here.</p></div></div>
+      <div class="history-list" id="history"></div>
+    </section>
+  </main>
+  <main class="page" id="benchmark" hidden>
+    <div class="intro"><div><h1>External benchmark</h1><p>Drost adult blood RNA follow-up on a frozen SpliceGraph release.</p></div></div>
+    <div id="benchmark-content" class="benchmark-grid" aria-live="polite"><p class="quiet">Loading benchmark results.</p></div>
+  </main>
+  <footer class="page footer">Research use · Observed human variants · <a href="/openapi.json">API schema</a></footer>
+</body>
+</html>

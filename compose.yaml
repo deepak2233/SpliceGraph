@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_USER: splicegraph
+      POSTGRES_PASSWORD: ${SPLICEGRAPH_DB_PASSWORD:?Set SPLICEGRAPH_DB_PASSWORD}
+      POSTGRES_DB: splicegraph
+    volumes:
+      - jobs:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U splicegraph -d splicegraph"]
+      interval: 4s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+  api:
+    build: .
+    image: splicegraph-workbench:1.0.0
+    environment: &environment
+      SPLICEGRAPH_DB_URL: ${SPLICEGRAPH_DB_URL:?Set SPLICEGRAPH_DB_URL}
+      SPLICEGRAPH_MODE: ${SPLICEGRAPH_MODE:-demo}
+      SPLICEGRAPH_API_KEYS_FILE: ${SPLICEGRAPH_API_KEYS_FILE:-}
+      SPLICEGRAPH_ACTIVE_RELEASE: ${SPLICEGRAPH_ACTIVE_RELEASE:-sg-20261201-public-2}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ${SPLICEGRAPH_DATA_DIR:-./data}:/app/data:ro
+      - ${SPLICEGRAPH_PRIVATE_DIR:-./private}:/run/splicegraph:ro
+    ports: ["127.0.0.1:${SPLICEGRAPH_PORT:-8080}:8080"]
+    read_only: true
+    tmpfs: [/tmp]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8080/health/ready',timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+  worker:
+    image: splicegraph-workbench:1.0.0
+    build: .
+    command: ["splicegraph", "worker"]
+    environment: *environment
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - ${SPLICEGRAPH_DATA_DIR:-./data}:/app/data:ro
+      - ${SPLICEGRAPH_PRIVATE_DIR:-./private}:/run/splicegraph:ro
+    read_only: true
+    tmpfs: [/tmp]
+    restart: unless-stopped
+volumes:
+  jobs:

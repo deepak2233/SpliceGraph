@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "splicegraph-workbench"
+version = "1.0.0"
+description = "Traceable research triage of observed human splice variants"
+requires-python = ">=3.11,<3.14"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "pydantic>=2.10,<3", "cryptography>=43", "psycopg[binary]>=3.2,<4"]
+
+[project.optional-dependencies]
+research = ["numpy>=1.26,<3","scikit-learn>=1.5,<2","scipy>=1.13,<2","openpyxl>=3.1,<4","py2bit>=1.0.2,<2","pyliftover>=0.4,<1","pyarrow>=17,<28"]
+test = ["httpx>=0.27,<1"]
+
+[project.scripts]
+splicegraph = "splicegraph.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["splicegraph*"]
+
+[tool.setuptools.package-data]
+splicegraph = ["static/*"]
+
+[tool.vercel]
+entrypoint = "app:app"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

@@ -1,0 +1,13 @@
+.env
+.venv/
+.vercel/
+.ruff_cache/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+work/
+var/
+private/
+.coverage
