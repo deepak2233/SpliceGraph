@@ -203,6 +203,8 @@ def csv_results(rows):
         "event_right",
         "event_strand",
         "assay_support",
+        "ordinal",
+        "input_variant",
     )
     buffer = StringIO()
     out = csv.writer(buffer)

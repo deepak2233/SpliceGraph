@@ -43,8 +43,10 @@ class HumanSequenceTests(unittest.TestCase):
     def test_readme_two_slot_example_and_bulk_alternative(self):
         payload = json.loads((DATA.parent / "examples/two-slots.json").read_text())
         with TestClient(create_app(settings(mode="hosted"))) as client:
+            released = client.get("/v1/release").json()["reference_examples"]
             targeted = client.post("/v1/analysis", json=payload)
             bulk = client.post("/v1/analysis", json={**payload, "assay": "bulk_rnaseq"})
+        self.assertEqual([example["variant"] for example in released], payload["variants"])
         self.assertEqual(targeted.status_code, 200, targeted.text)
         self.assertEqual(bulk.status_code, 200, bulk.text)
         batch = targeted.json()
@@ -57,7 +59,23 @@ class HumanSequenceTests(unittest.TestCase):
         self.assertEqual((event["kind"], event["transcript"]), ("exon_skipping", "ENST00000231790.8"))
         self.assertIsNone(batch["results"][1]["candidate_event"])
         self.assertEqual(bulk.json()["allocation"], {"budget": 2, "eligible": 0, "allocated": 0, "unfilled": 2})
-        self.assertEqual({r["status"] for r in bulk.json()["results"]}, {"manual_review"})
+        self.assertEqual(
+            {(r["status"], r["reason"]) for r in bulk.json()["results"]},
+            {("manual_review", "bulk_assay_coverage_reference_only")},
+        )
+
+    def test_readme_brca2_example_keeps_conflicting_observations(self):
+        with TestClient(create_app(settings(mode="hosted"))) as client:
+            response = client.post("/v1/analysis", json={"variants": ["13:32326116:A:G"], "budget": 1})
+        self.assertEqual(response.status_code, 200, response.text)
+        batch = response.json()
+        self.assertEqual(batch["allocation"], {"budget": 1, "eligible": 0, "allocated": 0, "unfilled": 1})
+        row, = batch["results"]
+        self.assertEqual((row["gene"], row["status"]), ("BRCA2", "direct_review"))
+        self.assertTrue(row["evidence_disagreement"])
+        observations = {(item["assay"], item["tissue"], item["outcome"]) for item in row["evidence"]}
+        self.assertIn(("targeted_rna", "blood", "no_effect_detected"), observations)
+        self.assertIn(("reporter", "reporter_cells", "effect"), observations)
 
     def test_documented_request_models_resolve_in_all_modes(self):
         for mode, route in [("hosted", "/v1/analysis"), ("demo", "/v1/jobs"), ("lab", "/v1/jobs")]:
@@ -120,6 +138,11 @@ class HumanSequenceTests(unittest.TestCase):
         self.assertEqual(rows[10]["reason"], "unsupported_allele")
         self.assertIsNone(rows[11]["input_variant"])
         self.assertEqual(data["allocation"], {"budget": 3, "eligible": 1, "allocated": 1, "unfilled": 2})
+        exported = {int(row["ordinal"]): row for row in csv.DictReader(io.StringIO(data["csv"]))}
+        self.assertEqual(exported[2]["reason"], "duplicate_allele")
+        self.assertEqual(exported[2]["input_variant"], key)
+        self.assertEqual(exported[3]["input_variant"], variants[2])
+        self.assertEqual(exported[11]["input_variant"], "")
 
     def test_vcf_metadata_and_multi_allelic_privacy(self):
         a = Allele.parse(self.examples[0]["variant"])

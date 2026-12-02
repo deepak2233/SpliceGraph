@@ -6,11 +6,12 @@ The signed public release `sg-20261202-sequence-2` indexes 1,363,603 GRCh38 base
 
 | Check | Observed outcome |
 |---|---|
-| Automated tests | 30 passed with SQLite and a disposable PostgreSQL 16.2 cluster |
+| Automated tests | 31 passed with SQLite and a disposable PostgreSQL 16.2 cluster |
 | Reference intake | Off-catalogue GRCh37 and GRCh38 examples gave the same allele and sequence outputs. Incorrect REF bases, duplicate alleles, malformed positions and unsupported variants received distinct reasons |
 | Evidence and assay logic | Both-strand exon skip projection, published conflict graph, measured junction provenance, paired flank coverage, declared targets and low or missing support passed |
 | Lifecycle | V1 job migration and replay, expired worker recovery, stable slot assignments across pages, CSV parity, feedback replay and tenant isolation passed |
 | Hosted request sizing | Three local ASGI runs of 200 high-evidence variants took 0.46 to 0.56 seconds and returned 1.48 MB each |
+| Linked workbench examples | Local Chromium verified prefilled forms, manual submission, two targeted slots, bulk manual review, conflicting BRCA2 observations, benchmark navigation, an unknown example and mobile viewport width |
 
 The README fixture runs as a regression test. Four published MLH1 variants produced two allocated slots under targeted blood RNA and zero under bulk RNA. The hosted, demo and lab request schemas resolve their nested assay interval references. A fresh rebuild from 13 locally cached, checksum-verified inputs reproduced the SHA-256 digests of the model, benchmark, uncompressed catalogue and liftover chain. The rebuilt panel was independently signed and verified.
 

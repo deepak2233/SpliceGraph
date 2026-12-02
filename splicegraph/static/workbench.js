@@ -27,7 +27,7 @@ const titles = {
   bulk_assay_coverage_unknown: "The reference coverage is unknown", bulk_assay_coverage_low: "Reference coverage is low",
   bulk_assay_coverage_reference_only: "Per-sample junction coverage is unavailable",
   reference_counts_unavailable: "Reference junction counts unavailable",
-  bulk_reference_coverage_does_not_validate_this_assay: "Bulk RNA-seq coverage cannot establish suitability for this assay",
+  bulk_reference_coverage_does_not_validate_this_assay: "Assay suitability is unknown",
   blood_RNA_logistic_ranking: "Blood RNA logistic model", distance_based: "Splice-site distance ranking",
   reporter_large_inclusion_loss_ranking: "Reporter exon-inclusion ranking", assay_transfer: "SpliceGraph assay transfer",
   SpliceAI: "SpliceAI (published)", Pangolin_exploratory: "Pangolin (exploratory)", pooled: "Pooled endpoints",
@@ -147,6 +147,50 @@ function referenceExamples() {
   get("build").value = "GRCh38";
   formMessage(state.referenceExamples.length + " published variants outside the catalogue loaded.");
   get("variants").focus();
+}
+
+function loadDemo(demo) {
+  get("variants").value = demo.variants.join("\n");
+  get("file").value = "";
+  get("build").value = "GRCh38";
+  get("assay").value = demo.assay;
+  get("tissue").value = "blood";
+  get("budget").value = demo.budget;
+  get("targets").value = "";
+  get("target-design").open = false;
+  chosenAssay();
+  formMessage(demo.label + " loaded. Select Run analysis to continue.");
+}
+
+function demoLinks() {
+  if (state.mode === "lab") return;
+  const requested = new URLSearchParams(window.location.search).get("example");
+  const variants = state.referenceExamples.map((item) => item.variant);
+  if (!variants.length) {
+    if (requested) formMessage("That example is unavailable in this release.", true);
+    return;
+  }
+  const demos = [
+    {id: "two-slots", label: "Two-slot review", assay: "targeted_rna", budget: 2, variants},
+    {id: "bulk-rna", label: "Bulk RNA coverage", assay: "bulk_rnaseq", budget: 2, variants},
+    {id: "brca2-evidence", label: "BRCA2 evidence", assay: "targeted_rna", budget: 1, variants: ["13:32326116:A:G"]},
+  ];
+  const group = get("demo-cases");
+  for (const demo of demos) {
+    const button = node("button", demo.label, "subtle");
+    button.type = "button";
+    button.addEventListener("click", () => {
+      loadDemo(demo);
+      get("variants").focus();
+    });
+    group.append(button);
+  }
+  group.hidden = false;
+  get("empty-examples").hidden = true;
+  if (!requested || get("variants").value.trim() || get("targets").value.trim()) return;
+  const demo = demos.find((item) => item.id === requested);
+  if (demo) loadDemo(demo);
+  else formMessage("That example is unavailable. Choose a public example or enter variants.", true);
 }
 
 function declaredTargets() {
@@ -330,6 +374,9 @@ async function loadRows() {
     variant.append(action);
     const summary = node("td");
     summary.append(pill(row.status));
+    if (row.status !== "ranked" && row.reason) {
+      summary.append(node("small", nameOf(row.reason), "decision-reason"));
+    }
     tr.append(node("td", row.rank ?? "—"), node("td", row.lab_slot ?? "—"), variant,
       node("td", row.gene || "—"), summary, node("td", row.evidence.length || "—"));
     target.append(tr);
@@ -427,7 +474,10 @@ function showDetail(row, from) {
   select.disabled = row.transcripts.length === 0;
   get("disagreement").hidden = !row.evidence_disagreement;
   const coverage = row.tissue_support;
-  get("coverage").textContent = coverage.reference_psi != null
+  get("coverage").textContent = row.assay === "targeted_rna" &&
+    coverage.reason === "bulk_reference_coverage_does_not_validate_this_assay"
+    ? "Assay target intervals were not supplied. Suitability is unknown."
+    : coverage.reference_psi != null
     ? "GTEx reference PSI " + fmt(coverage.reference_psi, 3) + " · median site reads " +
       fmt(coverage.median_site_reads, 1) + " · per-sample coverage unavailable."
     : coverage.fraction == null
@@ -616,8 +666,9 @@ function navigate(benchmark) {
 }
 
 async function start() {
-  get("show-workbench").addEventListener("click", () => navigate(false));
-  get("show-benchmark").addEventListener("click", () => navigate(true));
+  const navigateFromHash = () => navigate(window.location.hash === "#benchmark");
+  window.addEventListener("hashchange", navigateFromHash);
+  navigateFromHash();
   get("analysis-form").addEventListener("submit", submit);
   get("search-form").addEventListener("submit", search);
   get("assay").addEventListener("change", chosenAssay);
@@ -658,6 +709,7 @@ async function start() {
     const scope = info.reference_scope === "panel" ? "The hosted demo uses a GRCh38 reference panel. Use public variants."
       : info.reference_scope === "genome" ? "Human GRCh38 nuclear reference enabled." : "Published variants in this release.";
     get("input-help").textContent = scope + " Up to " + info.max_batch_variants + " alleles per batch.";
+    demoLinks();
     if (state.mode === "hosted") restoreHostedBatches();
     get("submit").disabled = false;
     await history();

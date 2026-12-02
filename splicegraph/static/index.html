@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#152a29">
+  <meta name="description" content="Rank human DNA variants for RNA follow-up and inspect the predicted event, assay support and published evidence.">
   <title>SpliceGraph | RNA follow-up workbench</title>
   <link rel="stylesheet" href="/static/workbench.css">
   <script defer src="/static/workbench.js"></script>
@@ -14,8 +15,8 @@
     <div class="mast-inner">
       <a href="#workbench" class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SpliceGraph</a>
       <nav aria-label="Workspace">
-        <button class="nav active" id="show-workbench" aria-current="page" type="button">Analysis</button>
-        <button class="nav" id="show-benchmark" type="button">Benchmark</button>
+        <a class="nav active" id="show-workbench" aria-current="page" href="#workbench">Analysis</a>
+        <a class="nav" id="show-benchmark" href="#benchmark">Benchmark</a>
       </nav>
       <span class="edition" id="edition">Connecting</span>
     </div>
@@ -83,6 +84,7 @@
           <h3>Start with published examples</h3>
           <p>Inspect a transcript, compare assay observations, and review the underlying publication.</p>
           <button type="button" class="subtle" id="empty-examples">Load examples</button>
+          <div class="demo-cases" id="demo-cases" role="group" aria-label="Public examples" hidden></div>
         </div>
         <div id="result-list" hidden>
           <div class="result-tools"><label for="filter">Show</label><select id="filter"><option value="">All results</option><option value="ranked">Ranked</option><option value="direct_review">Direct review</option><option value="manual_review">Manual review</option><option value="rejected">Rejected</option></select></div>
