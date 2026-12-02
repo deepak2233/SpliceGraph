@@ -1,0 +1,12 @@
+{
+  "genome_build": "GRCh38",
+  "tissue": "blood",
+  "assay": "targeted_rna",
+  "budget": 2,
+  "variants": [
+    "3:36996585:A:T",
+    "3:36996608:T:A",
+    "3:36996623:G:C",
+    "3:36996648:T:A"
+  ]
+}

@@ -1,12 +1,70 @@
 # SpliceGraph
 
-SpliceGraph ranks human single-nucleotide variants for a fixed number of RNA follow-up experiments. Submit a variant list or VCF, choose a specimen and assay, and set the lab budget. The review queue shows allocated slots, proposed RNA events, specimen support, and source observations.
+**Which human DNA variants should a lab spend its next 20 RNA tests on?** SpliceGraph takes a shortlist, the available specimen and a testing budget. It ranks eligible variants, shows which RNA join might change, and links the experimental evidence behind each review decision.
 
-## Run it
+[Open the workbench](https://splicegraph.vercel.app/) · [Try the example](#try-it-with-four-variants-and-two-slots) · [Inspect the benchmark](https://splicegraph.vercel.app/v1/benchmark) · [CI runs](https://github.com/deepak2233/SpliceGraph/actions/workflows/ci.yml)
 
-From the extracted project directory, use Python 3.12.
+## Try it with four variants and two slots
+
+1. Open the workbench and click **Load examples outside the catalogue**.
+2. Select **GRCh38**, **Blood**, **Targeted RNA** and **2** lab slots. Leave the target intervals empty and click **Run analysis**.
+3. Click the first variant to inspect its transcript and candidate RNA event. Choose **Export CSV** to save the queue.
+
+All four MLH1 variants come from the Smith and Kitzman supplementary data. Each falls inside the hosted reference panel and outside the app’s experimental evidence catalogue. The following is the expected result for release `sg-20261202-sequence-2`. [Published study](https://pubmed.ncbi.nlm.nih.gov/38129864/)
+
+| Rank | GRCh38 variant | Lab slot | What to look for |
+|---:|---|---:|---|
+| 1 | `3:36996608:T:A` | 1 | Candidate exon skipping on transcript `ENST00000231790.8` |
+| 2 | `3:36996623:G:C` | 2 | Ranked with no specific RNA event proposed |
+| 3 | `3:36996585:A:T` | | Eligible, beyond the two-slot budget |
+| 4 | `3:36996648:T:A` | | Eligible, beyond the two-slot budget |
+
+**Change just the assay.** Select **Bulk RNA sequencing** and run again. The four rows move to manual review and both slots stay open. The public release has tissue-level reference evidence, but lacks the sample-level junction coverage this policy requires. In the first run, a targeted-RNA slot represents a priority for review. With no declared assay window, its technical feasibility is still unknown.
+
+### Run the same example from a terminal
+
+From a repository checkout, run the following with curl and jq. The request uses public example alleles and needs no API key.
 
 ```bash
+curl --fail --silent --show-error https://splicegraph.vercel.app/v1/analysis \
+  -H 'Content-Type: application/json' --data-binary @examples/two-slots.json \
+  | jq '{allocation, slots: [.results[] | select(.lab_slot != null) | .variant]}'
+```
+
+```json
+{
+  "allocation": {"budget": 2, "eligible": 4, "allocated": 2, "unfilled": 0},
+  "slots": ["3:36996608:T:A", "3:36996623:G:C"]
+}
+```
+
+Windows PowerShell can send the same request file.
+
+```powershell
+$r = Invoke-RestMethod -Method Post -Uri 'https://splicegraph.vercel.app/v1/analysis' -ContentType 'application/json' -InFile 'examples/two-slots.json'
+$r.allocation
+$r.results | Where-Object lab_slot | Select-Object lab_slot,variant,gene
+```
+
+[Download the example request](examples/two-slots.json) · [Open the live API schema](https://splicegraph.vercel.app/openapi.json)
+
+### Three more checks
+
+| Try this in the workbench | Expected result |
+|---|---|
+| Paste `13:32326116:A:G` alone. Use Blood and Targeted RNA. | BRCA2 goes to **Direct review**. Its published reporter assay showed an effect and its blood RNA assay detected none. Open **Published observations** to inspect both. |
+| Paste `3:36996608:T:A` twice, then `3:36996608:A:T` on a third line. Use two slots and Targeted RNA. | One slot filled. The repeated allele receives `duplicate_allele` and the incorrect reference base receives `reference_mismatch`. |
+| Open the supplied six-row VCF with **Open VCF**. Use Blood, Targeted RNA and 20 slots. | Six processed, three allocated, three sent to direct review and 17 slots open. |
+
+[Six-row VCF](data/public_examples.vcf) · [Automated example tests](tests/test_sequence_workbench.py)
+
+## Run locally
+
+Use Python 3.12 from the repository root. The bundled research release runs offline after dependency installation.
+
+```bash
+git clone https://github.com/deepak2233/SpliceGraph.git
+cd SpliceGraph
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --constraint constraints.txt '.[test]'
@@ -14,17 +72,13 @@ splicegraph verify-release
 splicegraph serve --with-worker
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080), select **Load public examples**, and run the analysis. Select a row to inspect the transcript, specimen evidence, and source links. The BRCA2 example preserves an effect in the reporter and a blood RNA observation with no detected effect. Open **Benchmark** for the measured comparison. On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`.
+Open [localhost:8080](http://127.0.0.1:8080). On Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1`. The local demo stores batches in SQLite. The public Vercel workbench runs requests inline and keeps recent analyses in the browser tab. Use published alleles on the public site.
 
-Select **Load examples outside the catalogue** to test reference validation and scoring on published MLH1 variants held out of the sequence model. The bundled release runs without network calls or model credentials.
+## Supported scope
 
-## Vercel workbench
+SpliceGraph accepts human single-base substitutions on chromosomes 1–22, X and Y. It accepts GRCh38 and uniquely mappable GRCh37 alleles, checks the reference base and identifies overlapping transcripts. The public release covers 1,363,603 reference bases and contains 2,469 published alleles. Positions outside this panel receive an explicit manual-review reason. A private lab can build the full nuclear reference using the same pipeline.
 
-Open the [live SpliceGraph workbench](https://splicegraph.vercel.app/).
-
-The Vercel entrypoint is `app.py`. The hosted release serves up to 200 human SNVs per request using a compact GRCh38 reference panel. An allele outside that panel receives a manual-review reason. Use published alleles in the hosted app. Batch history lives in the browser tab. The page submits just the required VCF variant columns.
-
-Import the repository root as a FastAPI project on Vercel. The bundled release includes a compressed SQLite catalogue. The application verifies its uncompressed bytes against the signed checksum and opens it read-only in memory. The full training and validation commands and the PostgreSQL worker service are available from the same repository.
+An allocated slot is a research recommendation. A candidate junction is a testable hypothesis. Determining whether a variant causes disease requires separate evidence and clinical interpretation.
 
 ## What the benchmarks show
 
@@ -72,25 +126,19 @@ flowchart TD
 - **Allocation** assigns up to the requested budget from the ranked queue and reports unfilled slots. Direct-review, manual-review, duplicate and rejected rows stay visible. The dashboard and worker share the same scoring and CSV contract.
 - **Assay support** checks declared GRCh38 target intervals for targeted RNA and per-junction sample counts for bulk RNA sequencing. GTEx reference PSI and median reads provide context. Bulk exon-skip evaluation requires coverage for both annotated flanks.
 
-## API
+## HTTP interface
 
-| Endpoint | Contract |
-|---|---|
-| `GET /health/ready` | Database and active signed release are ready |
-| `GET /v1/release` | Release ID, annotation, catalogue size and model capabilities |
-| `GET /v1/examples?q=BRCA2` | Search for published variants by gene or coordinate prefix |
-| `POST /v1/jobs` | Accepts a variant batch, build, tissue, assay and slot budget. Returns a job ID |
-| `GET /v1/jobs/{id}` | State, processed count and pinned release |
-| `GET /v1/jobs/{id}/results?offset=0&limit=25` | Paginated results. Optional `status` filter |
-| `GET /v1/jobs/{id}/allocation` | Final allocated and unfilled slot counts |
-| `GET /v1/jobs/{id}/export` | CSV summary with provenance IDs |
-| `POST` and `GET /v1/jobs/{id}/observations` | Record and retrieve follow-up outcomes in authenticated lab mode |
-| `GET /v1/jobs` | Batch history for the current workspace |
-| `GET /v1/benchmark` | Aggregate retrospective results |
-| `GET /v1/metrics` | Queue, throughput and timing observations |
-| `GET /openapi.json` | HTTP schema |
+| Deployment | Endpoint | What you get |
+|---|---|---|
+| All | `GET /health/ready`, `GET /v1/release` | Readiness, release ID and capabilities |
+| All | `GET /v1/examples?q=BRCA2`, `GET /v1/benchmark`, `GET /openapi.json` | Published alleles, measured performance and the schema for this deployment |
+| Hosted | `POST /v1/analysis` | Completed job, all result rows, allocation and CSV in one response, up to 200 alleles |
+| Local demo and lab | `POST /v1/jobs`, `GET /v1/jobs`, `GET /v1/jobs/{id}` | Submit a batch, list workspace history and poll the job |
+| Local demo and lab | `GET /v1/jobs/{id}/results`, `/allocation`, `/export` | Paginated results, final allocation and CSV. Append each suffix to the same job URL |
+| Authenticated lab | `GET` and `POST /v1/jobs/{id}/observations` | Record a follow-up outcome against a completed job and input ordinal |
+| Local demo and lab | `GET /v1/metrics` | Queue and timing measurements. Lab mode requires an operator key |
 
-A post body can include `{"genome_build":"GRCh38","tissue":"blood","assay":"targeted_rna","budget":20,"variants":["CHROM:POS:REF:ALT"]}`. The public examples endpoint supplies usable alleles. Optional `assay_targets` entries take `chrom`, `start`, `end` and optional `strand` on GRCh38. In demo mode, retain the cookie across CLI requests. In lab mode, use a workspace bearer key. Reuse the same `Idempotency-Key` and body to replay a submission.
+The local demo scopes jobs to a cookie. Keep it across requests. In lab mode supply a workspace bearer key. An identical body and `Idempotency-Key` replay a submission. Reusing that key for a changed batch returns HTTP 409. The API expects one of `variants` or `vcf`. Targeted RNA accepts optional 1-based closed GRCh38 `assay_targets` with `chrom`, `start`, `end` and optional `strand`.
 
 ## Run the services with PostgreSQL
 
@@ -123,6 +171,8 @@ Build a full reference release by adding `--reference genome --release-root work
 The `score-spliceai` command runs an installed, licensed SpliceAI executable on reference-checked SNVs. The predictor TSV also supports approved SpliceAI2, Pangolin, AlphaGenome 2, AbSplice and SpliceVault outputs. `--coverage` accepts mapped per-junction group counts. See [Data sources and provider setup](data/README.md).
 
 ## Verify
+
+The suite includes the two-slot example, specimen changes, input validation, release integrity, worker recovery and workspace isolation. The release rebuild reproduced all four signed content hashes from 13 locked inputs.
 
 ```bash
 python -m unittest discover -s tests -v

@@ -40,6 +40,44 @@ class HumanSequenceTests(unittest.TestCase):
         cls.release = cls.releases.get(DEFAULT_RELEASE)
         cls.examples = cls.release.reference_metadata["examples"]
 
+    def test_readme_two_slot_example_and_bulk_alternative(self):
+        payload = json.loads((DATA.parent / "examples/two-slots.json").read_text())
+        with TestClient(create_app(settings(mode="hosted"))) as client:
+            targeted = client.post("/v1/analysis", json=payload)
+            bulk = client.post("/v1/analysis", json={**payload, "assay": "bulk_rnaseq"})
+        self.assertEqual(targeted.status_code, 200, targeted.text)
+        self.assertEqual(bulk.status_code, 200, bulk.text)
+        batch = targeted.json()
+        self.assertEqual(batch["allocation"], {"budget": 2, "eligible": 4, "allocated": 2, "unfilled": 0})
+        self.assertEqual(
+            [(r["variant"], r["lab_slot"]) for r in batch["results"]],
+            [("3:36996608:T:A", 1), ("3:36996623:G:C", 2), ("3:36996585:A:T", None), ("3:36996648:T:A", None)],
+        )
+        event = batch["results"][0]["candidate_event"]
+        self.assertEqual((event["kind"], event["transcript"]), ("exon_skipping", "ENST00000231790.8"))
+        self.assertIsNone(batch["results"][1]["candidate_event"])
+        self.assertEqual(bulk.json()["allocation"], {"budget": 2, "eligible": 0, "allocated": 0, "unfilled": 2})
+        self.assertEqual({r["status"] for r in bulk.json()["results"]}, {"manual_review"})
+
+    def test_documented_request_models_resolve_in_all_modes(self):
+        for mode, route in [("hosted", "/v1/analysis"), ("demo", "/v1/jobs"), ("lab", "/v1/jobs")]:
+            with self.subTest(mode=mode), TemporaryDirectory() as td:
+                options = {}
+                if mode == "lab":
+                    key_file = Path(td) / "keys.json"
+                    key_file.write_text(json.dumps({"0" * 64: {"workspace": "docs", "role": "researcher"}}))
+                    options = {"database_url": "postgresql://localhost/splicegraph", "keys_path": key_file}
+                spec = create_app(settings(mode=mode, **options)).openapi()
+                models = spec["components"]["schemas"]
+                endpoints = [(route, "JobRequest")]
+                if mode == "lab":
+                    endpoints.append(("/v1/jobs/{job_id}/observations", "ObservationRequest"))
+                for path, model in endpoints:
+                    body = spec["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]
+                    self.assertEqual(body["$ref"], "#/components/schemas/" + model)
+                    self.assertIn("#/components/schemas/AssayInterval", json.dumps(models[model]))
+                    self.assertIn("AssayInterval", models)
+
     def test_off_catalogue_grch38_and_grch37_are_equivalent(self):
         example = self.examples[0]
         with TestClient(create_app(settings(mode="hosted"))) as client:

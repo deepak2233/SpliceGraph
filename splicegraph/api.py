@@ -287,6 +287,21 @@ def analyze_inline(release, body, maximum):
     return {"job": public_job(job), "results": rows, "csv": csv_results(rows), "allocation": allocation}
 
 
+def documented_app(app, routes):
+    """Describe streamed JSON bodies without bypassing the runtime size limit."""
+    spec = app.openapi()
+    schemas = spec.setdefault("components", {}).setdefault("schemas", {})
+    for path, model in routes:
+        schema = model.model_json_schema(ref_template="#/components/schemas/{model}")
+        schemas.update(schema.pop("$defs", {}))
+        schemas[model.__name__] = schema
+        spec["paths"][path]["post"]["requestBody"] = {
+            "required": True,
+            "content": {"application/json": {"schema": {"$ref": f"#/components/schemas/{model.__name__}"}}},
+        }
+    return app
+
+
 def create_app(settings=None):
     settings = settings or Settings.from_env()
     hosted = settings.mode == "hosted"
@@ -410,15 +425,7 @@ def create_app(settings=None):
 
     if hosted:
 
-        @app.post(
-            "/v1/analysis",
-            openapi_extra={
-                "requestBody": {
-                    "required": True,
-                    "content": {"application/json": {"schema": JobRequest.model_json_schema()}},
-                }
-            },
-        )
+        @app.post("/v1/analysis")
         async def analyze(request: Request):
             body = await read_batch(request, settings.max_body)
             try:
@@ -432,7 +439,7 @@ def create_app(settings=None):
             except ValueError as error:
                 raise HTTPException(422, str(error)) from None
 
-        return app
+        return documented_app(app, [("/v1/analysis", JobRequest)])
 
     @app.get("/v1/jobs")
     def list_jobs(request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 10):
@@ -442,12 +449,6 @@ def create_app(settings=None):
     @app.post(
         "/v1/jobs",
         responses={202: {"description": "Batch accepted"}, 200: {"description": "Idempotent replay"}},
-        openapi_extra={
-            "requestBody": {
-                "required": True,
-                "content": {"application/json": {"schema": JobRequest.model_json_schema()}},
-            }
-        },
     )
     async def submit(request: Request):
         actor = principal(request)
@@ -588,7 +589,10 @@ def create_app(settings=None):
             raise HTTPException(403, "operator_required")
         return db.metrics()
 
-    return app
+    routes = [("/v1/jobs", JobRequest)]
+    if settings.mode == "lab":
+        routes.append(("/v1/jobs/{job_id}/observations", ObservationRequest))
+    return documented_app(app, routes)
 
 
 def app_factory():
